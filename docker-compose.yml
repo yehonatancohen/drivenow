@@ -17,7 +17,9 @@ services:
       retries: 30
 
   app:
-    build: .
+    build:
+      context: .
+      target: app
     depends_on:
       db:
         condition: service_healthy
@@ -35,17 +37,15 @@ services:
 
   # Run with: docker compose run --rm tests
   tests:
-    build: .
+    build:
+      context: .
+      target: test
     profiles: ["test"]
     depends_on:
       db:
         condition: service_healthy
-    user: root
     environment:
       TEST_DATABASE_URL: postgresql+psycopg://drivenow:drivenow@db:5432/drivenow_test
-    volumes:
-      - ./tests:/srv/tests:ro
-    command: sh -c "pip install -q --no-cache-dir -r requirements-dev.txt && pytest -p no:cacheprovider"
 
 volumes:
   db-data:
