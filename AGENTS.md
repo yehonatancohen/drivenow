@@ -53,3 +53,10 @@ Current work, design decisions and their reasons: `PLAN.md`. Read it before buil
 - Type hints everywhere. Concurrency tests run against PostgreSQL, never SQLite.
 - Config from environment variables; secrets never committed (`.env.example` only).
 - Small commits with clear messages, on a feature branch.
+
+## Commands
+
+- Run everything: `docker compose up --build`. Tests: `docker compose run --rm --build tests`, or `pytest`.
+- Before a commit: `ruff format . && ruff check . && mypy && pytest`.
+- After changing the model, the prompt or a tool: `python -m evals.run` (needs `LLM_API_KEY`).
+- Schema change: edit the model, then add a migration in `migrations/versions/`.

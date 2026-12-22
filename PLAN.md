@@ -4,7 +4,7 @@ What we are building first, why it is designed this way, and in what order. Last
 rules, conventions) is in `AGENTS.md`. Once the first version is done, the reasons here move to the README
 and this file becomes history.
 
-Status: **design settled, building.**
+Status: **first version built.** The queue (7.10) is designed only.
 
 ---
 
@@ -495,3 +495,26 @@ Each stage ends with passing tests and its own commits on a feature branch.
 | 5 | Assistant: tools, loop, limits, fake client, provider client | AI tests pass without network |
 | 6 | Evaluation set | Runs with one command and compares with a saved baseline |
 | 7 | README with diagrams, final review | Every requirement ID maps to code, a test and a README section |
+
+## 9. Where each requirement is met
+
+| Requirement | Code | Test |
+|---|---|---|
+| F-1 to F-4 cars | `services/cars.py`, `api/cars.py` | `integration/test_cars.py` |
+| F-5 to F-11 rentals | `services/rentals.py`, `api/rentals.py` | `integration/test_rentals.py` |
+| F-12 availability | `repositories/conditions.py`, `services/fleet.py` | `integration/test_fleet.py` |
+| BR-1, BR-3, BR-6 | `migrations/versions/0001_initial_schema.py` | `integration/test_schema.py` |
+| BR-2 | `RentalService._create`, `_hand_over` | `integration/test_rentals.py` |
+| BR-4 | `CarRepository.lock`, `change_status` | `integration/test_concurrency.py` |
+| BR-5 | `CarService.delete`, trigger in the migration | `test_cars.py`, `test_schema.py` |
+| NF-2 logging | `logging_setup.py`, `api/middleware.py` | `integration/test_api.py` |
+| NF-3 metrics | `metrics.py` | `integration/test_api.py` |
+| NF-5 running | `Dockerfile`, `docker-compose.yml`, `cli.py` | `integration/test_seed.py` |
+| AI-1 to AI-6 | `ai/assistant.py`, `ai/tools.py`, `api/assistant.py` | `ai/test_assistant.py` |
+| AI-7, AI-8 grounding | `Assistant._conclude` | `test_an_invented_answer_is_replaced` and those after it |
+| AI-9 permissions | `ToolBox.run` | `test_backend_refuses_a_tool_above_the_role` |
+| AI-10 injection | `ToolBox`, system prompt | `test_instructions_inside_the_data_change_nothing`, `evals/cases.json` |
+| AI-11 logging | `Assistant._record` | `test_logs_and_metrics_describe_the_question_without_its_text` |
+| AI-12 failures, cost | `ai/openai_client.py`, `ai/rate_limit.py`, `config.py` | `ai/test_openai_client.py`, `unit/test_rate_limit.py` |
+| AI-13 to AI-16 | `evals/` | `ai/test_evals.py` |
+| X-2 insight tool | `FleetService.bookings_at_risk` | `integration/test_fleet.py` |
