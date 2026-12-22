@@ -3,15 +3,21 @@
 import os
 from collections.abc import Iterator
 from datetime import UTC, datetime
+from pathlib import Path
 
 import pytest
 from alembic import command
 from alembic.config import Config
+from fastapi.testclient import TestClient
 from sqlalchemy import Engine, create_engine, make_url, text
 
 from app.clock import FixedClock
+from app.config import Settings
 from app.db import SessionFactory, make_engine, make_session_factory
+from app.main import create_app
+from app.models import Role
 from app.services.cars import CarService
+from app.services.employees import EmployeeService
 from app.services.fleet import FleetService
 from app.services.rentals import RentalService
 
@@ -68,3 +74,26 @@ def rentals(sessions: SessionFactory, clock: FixedClock) -> RentalService:
 @pytest.fixture
 def fleet(sessions: SessionFactory, clock: FixedClock) -> FleetService:
     return FleetService(sessions, clock)
+
+
+@pytest.fixture
+def log_file(tmp_path: Path) -> Path:
+    return tmp_path / "test.log"
+
+
+@pytest.fixture
+def settings(log_file: Path) -> Settings:
+    """Ignores any local .env file, so the tests never use a real API key."""
+    return Settings(_env_file=None, database_url=TEST_DATABASE_URL, log_file=str(log_file))
+
+
+@pytest.fixture
+def client(sessions: SessionFactory, settings: Settings, clock: FixedClock) -> TestClient:
+    return TestClient(create_app(settings, clock), raise_server_exceptions=False)
+
+
+@pytest.fixture
+def keys(sessions: SessionFactory) -> dict[str, dict[str, str]]:
+    """Request headers for one employee of each role."""
+    employees = EmployeeService(sessions)
+    return {role.value: {"X-API-Key": employees.create(role, role)} for role in Role}
