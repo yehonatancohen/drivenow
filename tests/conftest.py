@@ -11,6 +11,9 @@ from sqlalchemy import Engine, create_engine, make_url, text
 
 from app.clock import FixedClock
 from app.db import SessionFactory, make_engine, make_session_factory
+from app.services.cars import CarService
+from app.services.fleet import FleetService
+from app.services.rentals import RentalService
 
 TEST_DATABASE_URL = os.environ.get(
     "TEST_DATABASE_URL", "postgresql+psycopg://drivenow:drivenow@localhost:5432/drivenow_test"
@@ -50,3 +53,18 @@ def sessions(engine: Engine) -> SessionFactory:
 def clock() -> FixedClock:
     """Friday, 15 January 2027, noon in Israel."""
     return FixedClock(datetime(2027, 1, 15, 10, 0, tzinfo=UTC))
+
+
+@pytest.fixture
+def cars(sessions: SessionFactory, clock: FixedClock) -> CarService:
+    return CarService(sessions, clock)
+
+
+@pytest.fixture
+def rentals(sessions: SessionFactory, clock: FixedClock) -> RentalService:
+    return RentalService(sessions, clock)
+
+
+@pytest.fixture
+def fleet(sessions: SessionFactory, clock: FixedClock) -> FleetService:
+    return FleetService(sessions, clock)
