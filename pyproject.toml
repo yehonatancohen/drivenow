@@ -1,0 +1,23 @@
+[project]
+name = "drivenow"
+version = "1.0.0"
+description = "Internal fleet and rental management for DriveNow, with an AI assistant"
+requires-python = ">=3.12"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
+# FastAPI declares dependencies as default arguments.
+extend-ignore = ["B008"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+files = ["app", "evals"]
