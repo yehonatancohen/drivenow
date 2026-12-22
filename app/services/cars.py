@@ -44,7 +44,7 @@ class CarService:
             return CarView.of(_found(CarRepository(session).get(car_id), car_id))
 
     def list_cars(
-        self, status: CarStatus | None = None, limit: int = 100, offset: int = 0
+        self, status: CarStatus | None = None, limit: int | None = 100, offset: int = 0
     ) -> list[CarView]:
         with transaction(self._sessions) as session:
             return [

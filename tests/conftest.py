@@ -83,8 +83,10 @@ def log_file(tmp_path: Path) -> Path:
 
 @pytest.fixture
 def settings(log_file: Path) -> Settings:
-    """Ignores any local .env file, so the tests never use a real API key."""
-    return Settings(_env_file=None, database_url=TEST_DATABASE_URL, log_file=str(log_file))
+    """Never uses a real API key, even if one is set on this computer."""
+    return Settings(
+        _env_file=None, database_url=TEST_DATABASE_URL, log_file=str(log_file), llm_api_key=None
+    )
 
 
 @pytest.fixture

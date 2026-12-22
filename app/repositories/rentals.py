@@ -42,7 +42,7 @@ class RentalRepository:
         today: date,
         state: RentalState | None,
         car_id: int | None,
-        limit: int,
+        limit: int | None,
         offset: int = 0,
     ) -> Sequence[Row[Rental, Car]]:
         query = select(Rental, Car).join(Car, Car.id == Rental.car_id).order_by(Rental.id)
@@ -57,7 +57,7 @@ class RentalRepository:
         return self._session.scalar(query) is not None
 
     def at_risk(
-        self, today: date, starting_by: date | None, car_id: int | None, limit: int
+        self, today: date, starting_by: date | None, car_id: int | None, limit: int | None
     ) -> Sequence[Row[Rental, Car, bool]]:
         """Bookings whose car is late or stuck in maintenance. The last value is True when late."""
         late = conditions.has_overdue_rental(today)

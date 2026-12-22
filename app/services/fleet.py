@@ -16,13 +16,13 @@ class FleetService:
         self._sessions = sessions
         self._clock = clock
 
-    def rentable_now(self, limit: int = 100) -> list[CarView]:
+    def rentable_now(self, limit: int | None = 100) -> list[CarView]:
         """Cars that can be handed to a customer now, so not a car reserved for today."""
         with transaction(self._sessions) as session:
             cars = CarRepository(session).rentable_now(self._clock.today(), limit)
             return [CarView.of(car) for car in cars]
 
-    def free_for(self, start: date, end: date, limit: int = 100) -> list[CarView]:
+    def free_for(self, start: date, end: date, limit: int | None = 100) -> list[CarView]:
         today = self._clock.today()
         if start < today:
             raise InvalidInputError("The start date cannot be in the past.")
@@ -47,7 +47,7 @@ class FleetService:
             )
 
     def bookings_at_risk(
-        self, days_ahead: int = 7, limit: int = 100, replacements: int = 3
+        self, days_ahead: int = 7, limit: int | None = 100, replacements: int = 3
     ) -> list[BookingAtRisk]:
         """Customers who arrive soon and may find no car, with cars that could replace it."""
         today = self._clock.today()

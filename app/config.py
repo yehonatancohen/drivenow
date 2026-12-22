@@ -24,6 +24,7 @@ class Settings(BaseSettings):
     llm_max_output_tokens: int = 500
 
     ai_max_steps: int = 5
+    ai_max_tool_calls: int = 8
     ai_total_timeout_seconds: float = 30
     ai_max_rows: int = 50
     ai_requests_per_minute: int = 20

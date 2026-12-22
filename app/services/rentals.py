@@ -113,7 +113,7 @@ class RentalService:
         self,
         state: RentalState | None = None,
         car_id: int | None = None,
-        limit: int = 100,
+        limit: int | None = 100,
         offset: int = 0,
     ) -> list[RentalView]:
         today = self._clock.today()

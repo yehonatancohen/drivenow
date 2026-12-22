@@ -31,7 +31,7 @@ class CarRepository:
             .execution_options(populate_existing=True)
         )
 
-    def list_all(self, status: CarStatus | None, limit: int, offset: int) -> Sequence[Car]:
+    def list_all(self, status: CarStatus | None, limit: int | None, offset: int) -> Sequence[Car]:
         query = select(Car).where(Car.deleted_at.is_(None)).order_by(Car.id)
         if status is not None:
             query = query.where(Car.status == status)
@@ -62,11 +62,11 @@ class CarRepository:
         free = is_free_for(start, end, today, ignore_rental_id)
         return self._session.scalar(select(Car.id).where(Car.id == car_id, free)) is not None
 
-    def free_for(self, start: date, end: date, today: date, limit: int) -> Sequence[Car]:
+    def free_for(self, start: date, end: date, today: date, limit: int | None) -> Sequence[Car]:
         query = select(Car).where(is_free_for(start, end, today)).order_by(Car.id).limit(limit)
         return self._session.scalars(query).all()
 
-    def rentable_now(self, today: date, limit: int) -> Sequence[Car]:
+    def rentable_now(self, today: date, limit: int | None) -> Sequence[Car]:
         query = select(Car).where(self._rentable_now(today)).order_by(Car.id).limit(limit)
         return self._session.scalars(query).all()
 
