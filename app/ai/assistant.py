@@ -41,8 +41,8 @@ class Outcome(StrEnum):
 # Written here and not by the model, so they cannot contain an invented fact.
 FIXED_ANSWERS = {
     Outcome.NO_INFORMATION: (
-        "I have no information to answer that. I can only look up fleet data that your role "
-        "may see, and I cannot change anything."
+        "I have no information to answer that. I cannot change anything, but you can ask me "
+        "about {topics}."
     ),
     Outcome.LOOKUP_FAILED: "I could not check the system right now. Please try again shortly.",
     Outcome.LIMIT_REACHED: "I could not reach an answer. Try a simpler or more specific question.",
@@ -127,7 +127,7 @@ class Assistant:
             usage.input_tokens += reply.input_tokens
             usage.output_tokens += reply.output_tokens
             if not reply.tool_calls:
-                return self._conclude(reply, results)
+                return self._conclude(reply, results, employee)
             messages.append(Message("assistant", reply.text, tool_calls=reply.tool_calls))
             for call in reply.tool_calls:
                 result = self._run_tool(call, employee, len(results))
@@ -152,18 +152,23 @@ class Assistant:
         )
         return result
 
-    @staticmethod
-    def _conclude(reply: LLMReply, results: list[ToolResult]) -> Answer:
+    def _conclude(
+        self, reply: LLMReply, results: list[ToolResult], employee: EmployeeView
+    ) -> Answer:
         """Accept the model's text only if at least one tool really returned data.
 
         Otherwise the text has no basis, however convincing it is, and a fixed answer replaces it.
+        This also covers a greeting. Code cannot reliably tell small talk from an invented fact,
+        so the fixed answer says what can be asked instead.
         """
         statuses = {result.status for result in results}
         if ToolStatus.OK in statuses and reply.text.strip():
             return Answer(reply.text.strip(), Outcome.ANSWERED, results)
         if ToolStatus.LOOKUP_FAILED in statuses:
             return _fixed(Outcome.LOOKUP_FAILED, results)
-        return _fixed(Outcome.NO_INFORMATION, results)
+        topics = ", ".join(self._tools.topics_for(employee.role))
+        text = FIXED_ANSWERS[Outcome.NO_INFORMATION].format(topics=topics)
+        return Answer(text, Outcome.NO_INFORMATION, results)
 
     def _record(
         self,

@@ -64,6 +64,8 @@ class BookingsAtRiskArguments(Arguments):
 @dataclass(frozen=True)
 class Tool:
     name: str
+    # Shown to the employee when a question cannot be answered.
+    topic: str
     description: str
     required_role: Role
     arguments: type[Arguments]
@@ -81,6 +83,7 @@ class ToolBox:
         tools = [
             Tool(
                 "get_available_cars",
+                "available cars",
                 "Cars that can be rented. Without dates: cars that can be handed over right now, "
                 "not counting cars reserved for today. With both dates: cars free for all of them.",
                 Role.VIEWER,
@@ -89,6 +92,7 @@ class ToolBox:
             ),
             Tool(
                 "get_vehicles_under_maintenance",
+                "cars in maintenance",
                 "Cars in maintenance now, with the estimated end date if known.",
                 Role.VIEWER,
                 NoArguments,
@@ -96,6 +100,7 @@ class ToolBox:
             ),
             Tool(
                 "get_vehicle_statistics",
+                "fleet totals",
                 "Totals for the whole fleet: cars, cars by status, cars rentable now, ongoing and "
                 "overdue rentals, upcoming bookings. Best for counts and summaries.",
                 Role.VIEWER,
@@ -104,6 +109,7 @@ class ToolBox:
             ),
             Tool(
                 "get_ongoing_rentals",
+                "ongoing rentals",
                 "Rentals where the customer has the car now. Marks the overdue ones.",
                 Role.OPERATOR,
                 NoArguments,
@@ -111,6 +117,7 @@ class ToolBox:
             ),
             Tool(
                 "get_bookings_at_risk",
+                "bookings at risk",
                 "Bookings starting soon whose car is late or in maintenance, with the reason and "
                 "cars that could replace it.",
                 Role.OPERATOR,
@@ -127,6 +134,9 @@ class ToolBox:
             for tool in self._tools.values()
             if role.includes(tool.required_role)
         ]
+
+    def topics_for(self, role: Role) -> list[str]:
+        return [tool.topic for tool in self._tools.values() if role.includes(tool.required_role)]
 
     def run(self, call: ToolCall, role: Role) -> ToolResult:
         """Check a call and run it. The model's request is never trusted.

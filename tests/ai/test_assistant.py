@@ -8,7 +8,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.exc import OperationalError
 
-from app.ai.assistant import FIXED_ANSWERS, Outcome
+from app.ai.assistant import Outcome
 from app.ai.llm import LLMError, LLMReply, Message
 from app.clock import FixedClock
 from app.config import Settings
@@ -82,7 +82,16 @@ def test_an_invented_answer_is_replaced(ai: Setup) -> None:
     ai.script(say("There are 12 cars available."))
     answer = ai.ask("How many cars are available?")
     assert answer["outcome"] == Outcome.NO_INFORMATION
-    assert answer["answer"] == FIXED_ANSWERS[Outcome.NO_INFORMATION]
+    assert "12" not in answer["answer"]
+
+
+@pytest.mark.parametrize(("role", "sees_rentals"), [("viewer", False), ("operator", True)])
+def test_a_greeting_gets_the_topics_of_the_role(ai: Setup, role: str, sees_rentals: bool) -> None:
+    ai.script(say("Hello! Most cars are free today."))
+    answer = ai.ask("Hello", role=role)["answer"]
+    assert "Most cars" not in answer
+    assert "available cars" in answer
+    assert ("ongoing rentals" in answer) == sees_rentals
 
 
 def test_an_answer_after_only_failed_calls_is_replaced(ai: Setup) -> None:

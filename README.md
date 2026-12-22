@@ -422,6 +422,8 @@ vary. No baseline is saved in the repository yet.
 - **A relevant tool is not guaranteed.** The model could call one tool and then answer about something else. The
   prompt forbids it and the "no data" questions test it.
 - **An employee can type a customer's name into a question**, and it then reaches the provider.
+- **The assistant does not chat.** Code cannot reliably tell small talk from an invented fact, so "hello" also gets
+  the fixed answer, which lists what this employee can ask about.
 - **Fixed assistant answers are in English**, whatever the language of the question.
 - **The question limit is per process.** Several processes would each allow the full number.
 - **Bookings are for a specific car.** Rental companies usually book a category and choose the car at pickup, which

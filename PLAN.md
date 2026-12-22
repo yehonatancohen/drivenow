@@ -410,7 +410,9 @@ database, so the right answer is known in advance. Coverage matters more than th
 **Keeping the answer honest**
 
 - **No tool result, no factual answer.** If the model replies without any successful tool call, its text is
-  dropped and a fixed "I have no information" answer is returned.
+  dropped and a fixed "I have no information" answer is returned, with the topics this role can ask about.
+  This includes greetings. Letting text through when it "contains no facts" was rejected: "most cars are
+  free" has no number or name in it and is still invented.
 - **The backend counts.** Tools return totals; the model does not add up lists.
 - **Four outcomes are kept apart:** data, an empty result, no permission, and a technical failure. Each leads
   to a different answer.
