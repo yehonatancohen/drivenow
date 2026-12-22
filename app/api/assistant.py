@@ -21,6 +21,7 @@ class Question(RequestBody):
 class SourceOut(Response):
     tool: str
     status: ToolStatus
+    arguments: dict[str, object]
     data: dict[str, object]
 
 

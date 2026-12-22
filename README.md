@@ -132,7 +132,7 @@ POST /rentals
 {
   "id": 11, "car_id": 1, "car_model": "Mazda 3", "customer_name": "Dana Levi",
   "start_date": "2027-01-15", "end_date": "2027-01-18",
-  "state": "active", "is_overdue": false,
+  "state": "active", "is_overdue": false, "days_overdue": 0,
   "picked_up_at": "2027-01-15T10:00:00Z", "returned_at": null, "cancelled_at": null
 }
 ```
@@ -153,7 +153,7 @@ POST /ai/ask
   "answer": "Two cars are in maintenance: a Seat Leon, expected back on 20 January, and a Renault Clio with no date.",
   "outcome": "answered",
   "sources": [{
-    "tool": "get_vehicles_under_maintenance", "status": "ok",
+    "tool": "get_vehicles_under_maintenance", "status": "ok", "arguments": {},
     "data": {"total": 2, "all_rows_included": true, "rows": [
       {"car_id": 9, "model": "Seat Leon", "year": 2021, "maintenance_until": "2027-01-20"},
       {"car_id": 10, "model": "Renault Clio", "year": 2019, "maintenance_until": null}]}
@@ -303,7 +303,7 @@ sequenceDiagram
     T-->>A: total and rows, no customer names
     A->>M: result
     M-->>A: text
-    A->>A: did any tool return data?
+    A->>A: did a tool return data, and are all numbers in it?
     A-->>E: answer and its sources
 ```
 
@@ -325,7 +325,9 @@ of late returns shows the delay; this shows who it will hurt while there is stil
 
 - If no tool returned data, the model's text is thrown away and a fixed "I have no information" answer is sent. A
   convincing invented number therefore never reaches the employee.
-- Totals are counted by the backend, not by the model.
+- Every number in the text must appear in the tool results. If one does not, the model gets one chance to correct
+  itself. If it fails again, the employee gets a fixed answer together with the data.
+- Totals and days overdue are calculated by the backend, so the model only has to quote them.
 - "None", "not permitted" and "the lookup failed" are different results and lead to different answers.
 - The data is returned next to the text, so it can be checked.
 
@@ -389,7 +391,7 @@ They use a separate database, need no API key and call no external service.
 |---|---|
 | `tests/unit` | Time zone, rental states, roles, rate limit |
 | `tests/integration` | Database rules, services, races, API permissions, logs, metrics |
-| `tests/ai` | Our side of the assistant with a scripted model: tool use, invented answers, permissions, injection, failures |
+| `tests/ai` | Our side of the assistant with a scripted model: tool use, invented answers and numbers, permissions, injection, failures |
 
 **Tests check our code. The evaluation set checks the model**, which a scripted one cannot tell us about.
 
@@ -416,7 +418,7 @@ vary. No baseline is saved in the repository yet.
 | **Lock and constraints together** | The lock gives order and clear errors; the constraints are the guarantee | Only a lock: relies on nobody forgetting it. Only constraints: parallel bookings can deadlock. Version numbers: suit long edits by people, while these checks take milliseconds |
 | **FastAPI with ordinary `def` functions** | Validation and API docs from types. Threads are easier to follow than async, and the database is the limit either way | `async` throughout |
 | **API key per employee** | Enough for an internal tool, and shows who did what | JWT and passwords: more to build and protect for little gain at this size |
-| **Own assistant loop** | About 30 lines, with limits, permissions and logging in plain sight | An agent framework, which would hide them |
+| **Own assistant loop** | A short loop, with limits, permissions and logging in plain sight | An agent framework, which would hide them |
 | **Function calls for tools** | One assistant in the same process as the services | An MCP server, useful once other agents need these tools. It could sit on the same services |
 | **One model** | The questions are simple | A cheap model that hands over to a strong one: more to test, and it cannot notice a confident mistake. Worth adding if the evaluation shows a need |
 | **No answer cache** | The fleet changes all the time, so a saved answer soon becomes wrong | |
@@ -426,8 +428,10 @@ vary. No baseline is saved in the repository yet.
 
 ## Known limitations
 
-- **The assistant can still misquote.** A tool must have returned data, but the text is not checked against it.
-  `sources` lets the employee compare, and the evaluation measures it.
+- **The number check is not proof.** It catches a number that exists nowhere in the data. It misses one that is there
+  but means something else, for example a car's ID or the day in a date given as a total, and numbers written as words. It can also
+  reject a correct sum the model worked out itself. `sources` lets the employee compare, and the evaluation
+  measures the rest.
 - **A relevant tool is not guaranteed.** The model could call one tool and then answer about something else. The
   prompt forbids it and the "no data" questions test it.
 - **An employee can type a customer's name into a question**, and it then reaches the provider.

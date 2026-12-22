@@ -38,6 +38,7 @@ class RentalView:
     end_date: date
     state: RentalState
     is_overdue: bool
+    days_overdue: int
     picked_up_at: datetime | None
     returned_at: datetime | None
     cancelled_at: datetime | None
@@ -45,6 +46,7 @@ class RentalView:
     @classmethod
     def of(cls, rental: Rental, car: Car, today: date) -> "RentalView":
         state = rental_state(rental, today)
+        is_overdue = state == RentalState.ACTIVE and rental.end_date < today
         return cls(
             id=rental.id,
             car_id=rental.car_id,
@@ -53,7 +55,8 @@ class RentalView:
             start_date=rental.start_date,
             end_date=rental.end_date,
             state=state,
-            is_overdue=state == RentalState.ACTIVE and rental.end_date < today,
+            is_overdue=is_overdue,
+            days_overdue=(today - rental.end_date).days if is_overdue else 0,
             picked_up_at=rental.picked_up_at,
             returned_at=rental.returned_at,
             cancelled_at=rental.cancelled_at,

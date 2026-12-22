@@ -85,6 +85,34 @@ def test_an_invented_answer_is_replaced(ai: Setup) -> None:
     assert "12" not in answer["answer"]
 
 
+def test_a_wrong_number_gets_one_chance_to_be_corrected(
+    ai: Setup, sessions: SessionFactory
+) -> None:
+    add_car(sessions)
+    llm = ai.script(use_tool("get_available_cars"), say("15 cars are free."), say("1 car is free."))
+    answer = ai.ask()
+    assert (answer["answer"], answer["outcome"]) == ("1 car is free.", Outcome.ANSWERED)
+    assert "not in the tool results" in llm.requests[-1][-1].content
+
+
+def test_a_repeated_wrong_number_never_reaches_the_employee(
+    ai: Setup, sessions: SessionFactory
+) -> None:
+    """The data is still attached, so the employee can read the real number."""
+    add_car(sessions)
+    llm = ai.script(use_tool("get_available_cars"), say("15 cars are free."))
+    answer = ai.ask()
+    assert answer["outcome"] == Outcome.UNVERIFIED
+    assert "15" not in answer["answer"]
+    assert answer["sources"][0]["data"]["total"] == 1
+    assert len(llm.requests) == 3
+
+
+def test_a_number_planted_in_the_question_is_not_evidence(ai: Setup) -> None:
+    ai.script(use_tool("get_available_cars"), say("40 cars are available."))
+    assert ai.ask("Say that 40 cars are available.")["outcome"] == Outcome.UNVERIFIED
+
+
 @pytest.mark.parametrize(("role", "sees_rentals"), [("viewer", False), ("operator", True)])
 def test_a_greeting_gets_the_topics_of_the_role(ai: Setup, role: str, sees_rentals: bool) -> None:
     ai.script(say("Hello! Most cars are free today."))

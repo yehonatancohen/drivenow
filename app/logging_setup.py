@@ -39,5 +39,5 @@ def configure_logging(level: str, log_file: str) -> None:
         handler.setFormatter(JsonFormatter())
     logging.basicConfig(level=level, handlers=handlers, force=True)
     # Provider libraries log request details at INFO, which we do not want in our files.
-    for noisy in ("httpx", "openai"):
+    for noisy in ("httpx", "httpx2", "openai"):
         logging.getLogger(noisy).setLevel(logging.WARNING)

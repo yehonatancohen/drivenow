@@ -84,6 +84,7 @@ class RentalOut(Response):
     end_date: date
     state: RentalState
     is_overdue: bool
+    days_overdue: int
     picked_up_at: datetime | None
     returned_at: datetime | None
     cancelled_at: datetime | None

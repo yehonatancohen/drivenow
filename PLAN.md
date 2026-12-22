@@ -413,11 +413,15 @@ database, so the right answer is known in advance. Coverage matters more than th
   dropped and a fixed "I have no information" answer is returned, with the topics this role can ask about.
   This includes greetings. Letting text through when it "contains no facts" was rejected: "most cars are
   free" has no number or name in it and is still invented.
-- **The backend counts.** Tools return totals; the model does not add up lists.
+- **Every number needs a source.** A number in the text that is in no tool result or tool argument is rejected. The
+  model may correct itself once; after that a fixed answer is sent with the data. Numbers from the question are not
+  accepted as a source, or an employee could plant one.
+- **The backend counts.** Tools return totals and days overdue; the model does not add up lists.
 - **Four outcomes are kept apart:** data, an empty result, no permission, and a technical failure. Each leads
   to a different answer.
 - The response includes the tool results next to the text, so an employee can check it.
-- Limit: calling a tool does not prove the model quoted it correctly. The evaluation set measures that.
+- Limit: a number that is in the data can still be used wrongly, for example an ID given as a total. The evaluation
+  set measures that.
 
 **Limits** (all configurable): 5 steps, 15 seconds per model call with one retry, 30 seconds in total,
 50 rows per tool result, 500 characters per question, 20 questions per minute per employee.
@@ -513,7 +517,7 @@ Each stage ends with passing tests and its own commits on a feature branch.
 | NF-3 metrics | `metrics.py` | `integration/test_api.py` |
 | NF-5 running | `Dockerfile`, `docker-compose.yml`, `cli.py` | `integration/test_seed.py` |
 | AI-1 to AI-6 | `ai/assistant.py`, `ai/tools.py`, `api/assistant.py` | `ai/test_assistant.py` |
-| AI-7, AI-8 grounding | `Assistant._conclude` | `test_an_invented_answer_is_replaced` and those after it |
+| AI-7, AI-8 grounding | `Assistant._conclude`, `ai/grounding.py` | `test_an_invented_answer_is_replaced` and those after it, `unit/test_grounding.py` |
 | AI-9 permissions | `ToolBox.run` | `test_backend_refuses_a_tool_above_the_role` |
 | AI-10 injection | `ToolBox`, system prompt | `test_instructions_inside_the_data_change_nothing`, `evals/cases.json` |
 | AI-11 logging | `Assistant._record` | `test_logs_and_metrics_describe_the_question_without_its_text` |

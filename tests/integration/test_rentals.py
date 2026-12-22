@@ -172,6 +172,7 @@ def test_overdue_starts_the_day_after_the_planned_return(sessions: SessionFactor
     day_after = RentalService(sessions, FixedClock(datetime(2027, 1, 16, 10, tzinfo=UTC)))
     assert not due_today.get(rental_id).is_overdue
     assert day_after.get(rental_id).is_overdue
+    assert (due_today.get(rental_id).days_overdue, day_after.get(rental_id).days_overdue) == (0, 1)
 
 
 def test_list_by_state(sessions: SessionFactory, rentals: RentalService) -> None:

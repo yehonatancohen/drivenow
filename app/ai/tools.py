@@ -6,7 +6,7 @@ data, and free text that could carry instructions to the model.
 
 import logging
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 from enum import StrEnum
 from typing import Any
@@ -42,6 +42,8 @@ class ToolResult:
     tool: str
     status: ToolStatus
     data: dict[str, Any]
+    # Only when the tool ran, so they passed the check.
+    arguments: dict[str, Any] = field(default_factory=dict)
 
 
 class Arguments(BaseModel):
@@ -151,7 +153,12 @@ class ToolBox:
             return ToolResult(tool.name, ToolStatus.NOT_PERMITTED, {})
         try:
             arguments = tool.arguments.model_validate_json(call.arguments or "{}")
-            return ToolResult(tool.name, ToolStatus.OK, tool.run(arguments))
+            return ToolResult(
+                tool.name,
+                ToolStatus.OK,
+                tool.run(arguments),
+                arguments.model_dump(exclude_none=True),
+            )
         except ValidationError as error:
             problems = [f"{item['loc']}: {item['msg']}" for item in error.errors()]
             return ToolResult(tool.name, ToolStatus.INVALID_ARGUMENTS, {"problems": problems})
@@ -196,6 +203,7 @@ class ToolBox:
                 "start_date": rental.start_date,
                 "end_date": rental.end_date,
                 "is_overdue": rental.is_overdue,
+                "days_overdue": rental.days_overdue,
             }
             for rental in rentals
         ]
