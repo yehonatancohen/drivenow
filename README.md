@@ -342,11 +342,20 @@ of late returns shows the delay; this shows who it will hurt while there is stil
 rows per result, 500 characters per question, 20 questions a minute per employee. When the provider fails, the
 answer is 503. No database connection is held while waiting for the model. All limits are in `app/config.py`.
 
-**Model and provider.** The assistant depends on a small interface (`app/ai/llm.py`). The included client speaks
-the OpenAI-compatible Chat Completions API, which many vendors and local servers offer, so changing provider is
-usually a change of `LLM_BASE_URL`, `LLM_API_KEY` and `LLM_MODEL`. The default is `gpt-6-luna`, a small and
-low-cost model with function calling. Choosing one of five tools and phrasing the result does not need a large
-one, and the evaluation set is the way to check that.
+**Model and provider.** The brand matters little here. These are the things that do:
+
+| What matters | Why | Here |
+|---|---|---|
+| Reliable tool calling | A wrong tool or argument gives a wrong answer | Required, and measured by the evaluation set |
+| Response time | One question needs at least two model calls | A small model |
+| Cost | Paid for every question | A small model, plus the limits above |
+| What data leaves the company | Everything sent goes to an outside company | No customer names in tool results. A local model is possible if policy requires it |
+| Ease of leaving | Prices and models change often | One small interface, `app/ai/llm.py` |
+
+The included client speaks the OpenAI-compatible Chat Completions API, which many vendors and local servers offer, so
+changing provider is usually a change of `LLM_BASE_URL`, `LLM_API_KEY` and `LLM_MODEL`. The default is `gpt-6-luna`, a
+small and low-cost model with function calling. Choosing one of five tools and phrasing the result should not need a
+large one, and the evaluation set is the way to check that.
 
 ## Logs and metrics
 

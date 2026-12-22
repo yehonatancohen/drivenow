@@ -42,7 +42,8 @@ Current work, design decisions and their reasons: `PLAN.md`. Read it before buil
 - A deleted car is final. No restore, no updates.
 - The model never gets database access or SQL. Tools call `services/`, and the backend checks the
   employee's role before each tool runs.
-- The assistant never states a fact without a successful tool result.
+- The assistant never states a fact without a successful tool result. Any other reply is replaced,
+  greetings included.
 - No customer names in tool results. No customer names, API keys or secrets in logs, including inside
   database error messages.
 
