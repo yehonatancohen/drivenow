@@ -1,0 +1,8 @@
+# Opens the database to this computer, for running the application or the tests outside Docker:
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d db
+# Not part of the normal setup, because port 5432 is often taken by another PostgreSQL. If it is, set
+# DB_PORT, and use the same port in DATABASE_URL and TEST_DATABASE_URL.
+services:
+  db:
+    ports:
+      - "127.0.0.1:${DB_PORT:-5432}:5432"

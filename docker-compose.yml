@@ -1,0 +1,69 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: drivenow
+      POSTGRES_PASSWORD: drivenow
+      POSTGRES_DB: drivenow
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U drivenow"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  app:
+    build:
+      context: .
+      target: app
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+psycopg://drivenow:drivenow@db:5432/drivenow
+      SEED_DEMO_DATA: "true"
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_BASE_URL: ${LLM_BASE_URL:-https://api.anthropic.com/v1/}
+      LLM_MODEL: ${LLM_MODEL:-claude-haiku-5-5}
+      LLM_REASONING_EFFORT: ${LLM_REASONING_EFFORT:-}
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - app-logs:/srv/logs
+
+  # Run with: docker compose run --rm --build evals
+  evals:
+    build:
+      context: .
+      target: app
+    profiles: ["evals"]
+    depends_on:
+      db:
+        condition: service_healthy
+    # Provider keys come from .env.
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: postgresql+psycopg://drivenow:drivenow@db:5432/drivenow
+    volumes:
+      # The report is written back to the project folder.
+      - ./evals:/srv/evals
+    command: python -m evals.compare
+
+  # Run with: docker compose run --rm tests
+  tests:
+    build:
+      context: .
+      target: test
+    profiles: ["test"]
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      TEST_DATABASE_URL: postgresql+psycopg://drivenow:drivenow@db:5432/drivenow_test
+
+volumes:
+  db-data:
+  app-logs:
