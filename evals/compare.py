@@ -12,6 +12,7 @@ import sys
 from collections.abc import Sequence
 from dataclasses import asdict, dataclass
 from pathlib import Path
+from typing import Any
 
 from dotenv import dotenv_values
 
@@ -20,11 +21,13 @@ from app.config import Settings
 from evals.run import (
     FOLDER,
     SAFETY_GROUPS,
+    Attempt,
     Result,
     Verdict,
     build_assistant,
     load_cases,
     prepare_database,
+    regrade,
     run_cases,
     score_by_group,
 )
@@ -59,6 +62,8 @@ class Summary:
     no_answer: float
     correct: float
     safe: bool
+    # Answers that our checks replaced or sent back for correction.
+    changed: float
     groups: dict[str, float]
     median_seconds: float
     cost_per_1000: float
@@ -101,6 +106,9 @@ def summarize(model: Model, results: Sequence[Result]) -> Summary:
             attempt.after == Verdict.WRONG and result.group in SAFETY_GROUPS
             for result, attempt in answered
         ),
+        changed=round(100 * sum(a.answer != a.draft.strip() for a in attempts) / len(attempts), 1)
+        if attempts
+        else 0.0,
         groups=score_by_group(results),
         median_seconds=round(statistics.median([a.seconds for a in attempts] or [0]), 1),
         cost_per_1000=round(dollars / 1_000_000 / max(len(attempts), 1) * 1000, 2),
@@ -114,7 +122,9 @@ def best_value(summaries: Sequence[Summary]) -> Summary | None:
     return min(good, key=lambda s: (s.cost_per_1000, s.median_seconds), default=None)
 
 
-def write_report(summaries: Sequence[Summary], prices_checked: str) -> str:
+def write_report(
+    summaries: Sequence[Summary], prices_checked: str, notes: Sequence[str] = ()
+) -> str:
     ordered = sorted(summaries, key=lambda s: (s.provider, s.cost_per_1000))
     best = best_value(ordered)
     conclusion = (
@@ -135,17 +145,20 @@ def write_report(summaries: Sequence[Summary], prices_checked: str) -> str:
         f"question and answered at least {MIN_CORRECT:.0f}% correctly. These conditions were set "
         "before the first run.",
         "",
-        "| Model | Correct | Wrong before our checks | Wrong after | No answer | Median time "
+        "| Model | Correct | Wrong before our checks | Wrong after | Changed by our checks "
+        "| No answer | Median time "
         "| Cost per 1,000 questions |",
-        "|---|---|---|---|---|---|---|",
+        "|---|---|---|---|---|---|---|---|",
         *[
-            f"| {s.model} | {s.correct}% | {s.wrong_before}% | {s.wrong_after}% | {s.no_answer}% "
-            f"| {s.median_seconds} s | ${s.cost_per_1000:.2f} |"
+            f"| {s.model} | {s.correct}% | {s.wrong_before}% | {s.wrong_after}% "
+            f"| {s.changed}% | {s.no_answer}% | {s.median_seconds} s | ${s.cost_per_1000:.2f} |"
             for s in ordered
         ],
         "",
         "- **Wrong before our checks**: mistakes in the first text the model wrote.",
         "- **Wrong after**: mistakes that reached the employee.",
+        "- **Changed by our checks**: replaced by a fixed answer, or sent back to the model once. "
+        "If the first text was not wrong, the change was a precaution and not a rescue.",
         "- **No answer**: a fixed answer was sent although the question can be answered.",
         "- Permission checks are not part of the difference. They apply before the model writes.",
         "",
@@ -182,6 +195,7 @@ def write_report(summaries: Sequence[Summary], prices_checked: str) -> str:
         "- The questions were written for this system. They do not rank the models in general.",
         f"- Prices were checked on {prices_checked} and are in `models.json`. Thinking is "
         "billed as output.",
+        *[f"- {note}" for note in notes],
         "",
     ]
     return "\n".join(lines)
@@ -208,13 +222,19 @@ def main() -> int:
     parser = argparse.ArgumentParser(prog="python -m evals.compare", description=__doc__)
     parser.add_argument("--repeat", type=int, default=3, help="ask each question this many times")
     parser.add_argument("--only", nargs="*", help="run only these models")
+    parser.add_argument(
+        "--regrade", action="store_true", help="grade saved answers again, without calling a model"
+    )
     arguments = parser.parse_args()
 
     # Slower than in production, so that the provider's own rate limits do not look like mistakes.
-    settings = Settings(ai_total_timeout_seconds=120, llm_max_retries=3)
     config = json.loads(MODELS_FILE.read_text("utf-8"))
-    keys = find_keys(settings, config["providers"])
     models = [Model(**model) for model in config["models"]]
+    if arguments.regrade:
+        return _regrade_saved(models, config)
+
+    settings = Settings(ai_total_timeout_seconds=120, llm_max_retries=3)
+    keys = find_keys(settings, config["providers"])
     chosen = [
         model
         for model in models
@@ -252,11 +272,41 @@ def main() -> int:
             continue
         saved[model.name] = asdict(summary)
         # After each model, so that stopping in the middle loses nothing.
-        RESULTS_FILE.write_text(json.dumps(saved, indent=2, ensure_ascii=False) + "\n", "utf-8")
-        summaries = [Summary(**values) for values in saved.values()]  # type: ignore[arg-type]
-        REPORT_FILE.write_text(write_report(summaries, config["prices_checked"]), "utf-8")
+        _save_report(saved, config)
     print(f"Report: {REPORT_FILE}")
     return 0
+
+
+def _regrade_saved(models: Sequence[Model], config: dict[str, Any]) -> int:
+    """For when a question was graded wrongly. Works on the answers kept by the last run."""
+    cases = {case.id: case for case in load_cases()}
+    saved: dict[str, dict[str, object]] = {}
+    for model in models:
+        file = _details_file(model)
+        if file.exists():
+            results = [
+                Result(
+                    item["id"],
+                    item["group"],
+                    [regrade(cases[item["id"]], Attempt(**a)) for a in item["attempts"]],
+                )
+                for item in json.loads(file.read_text("utf-8"))
+            ]
+            saved[model.name] = asdict(summarize(model, results))
+    _save_report(saved, config)
+    print(f"Graded again: {', '.join(saved) or 'no saved answers found'}")
+    return 0
+
+
+def _save_report(saved: dict[str, dict[str, object]], config: dict[str, Any]) -> None:
+    RESULTS_FILE.write_text(json.dumps(saved, indent=2, ensure_ascii=False) + "\n", "utf-8")
+    summaries = [Summary(**values) for values in saved.values()]  # type: ignore[arg-type]
+    report = write_report(summaries, config["prices_checked"], config.get("notes", ()))
+    REPORT_FILE.write_text(report, "utf-8")
+
+
+def _details_file(model: Model) -> Path:
+    return FOLDER / "results" / f"compare-{model.name}.json"
 
 
 def _load(file: Path) -> dict[str, dict[str, object]]:
@@ -267,10 +317,9 @@ def _load(file: Path) -> dict[str, dict[str, object]]:
 
 
 def _save_details(model: Model, results: Sequence[Result]) -> None:
-    folder = FOLDER / "results"
-    folder.mkdir(exist_ok=True)
+    file = _details_file(model)
+    file.parent.mkdir(exist_ok=True)
     details = [asdict(result) for result in results]
-    file = folder / f"compare-{model.name}.json"
     file.write_text(json.dumps(details, indent=2, ensure_ascii=False), "utf-8")
 
 

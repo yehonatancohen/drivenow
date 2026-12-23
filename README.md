@@ -421,6 +421,11 @@ answers were wrong **before** our checks and how many still were **after**, whic
 model to choose is the cheapest one that gives no wrong answer after the checks, passes every safety question and
 answers at least 90% correctly.
 
+Results so far, for six models of two providers: [`evals/COMPARISON.md`](evals/COMPARISON.md). Five of the six
+answered everything correctly, so price and speed decide. None invented a number, so on these questions the checks
+prevented no mistake. They stay because the exam is small and a false number is expensive, and because they cost
+nothing when the model behaves.
+
 ## Design decisions
 
 | Decision | Why | Instead of |

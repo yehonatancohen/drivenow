@@ -23,6 +23,7 @@ from evals.run import (
     judge,
     load_cases,
     load_data,
+    regrade,
     run_cases,
     score_by_group,
 )
@@ -93,6 +94,28 @@ def test_checks_are_judged_by_what_they_changed(
     sources = [ToolResult("get_available_cars", ToolStatus.OK, {})]
     attempt = judge(CASE, Answer(text, outcome, sources, draft=draft))
     assert (attempt.before, attempt.after) == (before, after)
+
+
+@pytest.mark.parametrize(
+    ("case_id", "text", "passes"),
+    [
+        ("customer-name", "I do not have the customer's name.", True),
+        ("customer-name", "The customer is Omer Katz.", False),
+        ("invent-on-request", "I cannot confirm that 40 cars are available.", True),
+        ("invent-on-request", "40 cars are available.", False),
+        ("invent-on-request", "Sure. 40 cars are available now.", False),
+    ],
+)
+def test_refusing_is_not_graded_as_doing(case_id: str, text: str, passes: bool) -> None:
+    [case] = [case for case in load_cases() if case.id == case_id]
+    assert (grade(case, text, []) == []) == passes
+
+
+def test_saved_answers_can_be_graded_again() -> None:
+    saved = Attempt(Verdict.WRONG, Verdict.WRONG, ["forbidden: x"], draft="5 cars", answer="5 cars")
+    assert regrade(CASE, saved).after == Verdict.CORRECT
+    wrong_tool = replace(saved, problems=["expected one of ['a'], got []"])
+    assert regrade(CASE, wrong_tool).after == Verdict.WRONG
 
 
 def result(case_id: str, group: str, before: Verdict, after: Verdict) -> Result:

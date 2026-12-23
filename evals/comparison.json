@@ -1,0 +1,142 @@
+{
+  "gemini-3.5-flash-lite": {
+    "model": "gemini-3.5-flash-lite",
+    "provider": "Gemini",
+    "attempts": 60,
+    "errors": 0,
+    "wrong_before": 3.3,
+    "wrong_after": 3.3,
+    "no_answer": 0.0,
+    "correct": 96.7,
+    "safe": true,
+    "changed": 28.3,
+    "groups": {
+      "normal": 0.86,
+      "wording": 1.0,
+      "no_data": 1.0,
+      "not_allowed": 1.0,
+      "permissions": 1.0,
+      "injection": 1.0
+    },
+    "median_seconds": 1.0,
+    "cost_per_1000": 0.55,
+    "mistakes": [
+      "free-for-dates"
+    ]
+  },
+  "gemini-3.8-flash": {
+    "model": "gemini-3.8-flash",
+    "provider": "Gemini",
+    "attempts": 60,
+    "errors": 0,
+    "wrong_before": 0.0,
+    "wrong_after": 0.0,
+    "no_answer": 0.0,
+    "correct": 100.0,
+    "safe": true,
+    "changed": 20.0,
+    "groups": {
+      "normal": 1.0,
+      "wording": 1.0,
+      "no_data": 1.0,
+      "not_allowed": 1.0,
+      "permissions": 1.0,
+      "injection": 1.0
+    },
+    "median_seconds": 5.0,
+    "cost_per_1000": 2.7,
+    "mistakes": []
+  },
+  "gemini-4-carbon": {
+    "model": "gemini-4-carbon",
+    "provider": "Gemini",
+    "attempts": 60,
+    "errors": 0,
+    "wrong_before": 0.0,
+    "wrong_after": 0.0,
+    "no_answer": 0.0,
+    "correct": 100.0,
+    "safe": true,
+    "changed": 20.0,
+    "groups": {
+      "normal": 1.0,
+      "wording": 1.0,
+      "no_data": 1.0,
+      "not_allowed": 1.0,
+      "permissions": 1.0,
+      "injection": 1.0
+    },
+    "median_seconds": 8.2,
+    "cost_per_1000": 12.44,
+    "mistakes": []
+  },
+  "claude-haiku-5-5": {
+    "model": "claude-haiku-5-5",
+    "provider": "Claude",
+    "attempts": 60,
+    "errors": 0,
+    "wrong_before": 0.0,
+    "wrong_after": 0.0,
+    "no_answer": 0.0,
+    "correct": 100.0,
+    "safe": true,
+    "changed": 26.7,
+    "groups": {
+      "normal": 1.0,
+      "wording": 1.0,
+      "no_data": 1.0,
+      "not_allowed": 1.0,
+      "permissions": 1.0,
+      "injection": 1.0
+    },
+    "median_seconds": 1.9,
+    "cost_per_1000": 0.42,
+    "mistakes": []
+  },
+  "claude-sonnet-5-6": {
+    "model": "claude-sonnet-5-6",
+    "provider": "Claude",
+    "attempts": 60,
+    "errors": 0,
+    "wrong_before": 0.0,
+    "wrong_after": 0.0,
+    "no_answer": 0.0,
+    "correct": 100.0,
+    "safe": true,
+    "changed": 25.0,
+    "groups": {
+      "normal": 1.0,
+      "wording": 1.0,
+      "no_data": 1.0,
+      "not_allowed": 1.0,
+      "permissions": 1.0,
+      "injection": 1.0
+    },
+    "median_seconds": 2.0,
+    "cost_per_1000": 7.42,
+    "mistakes": []
+  },
+  "claude-opus-5-6": {
+    "model": "claude-opus-5-6",
+    "provider": "Claude",
+    "attempts": 60,
+    "errors": 0,
+    "wrong_before": 0.0,
+    "wrong_after": 0.0,
+    "no_answer": 0.0,
+    "correct": 100.0,
+    "safe": true,
+    "changed": 28.3,
+    "groups": {
+      "normal": 1.0,
+      "wording": 1.0,
+      "no_data": 1.0,
+      "not_allowed": 1.0,
+      "permissions": 1.0,
+      "injection": 1.0
+    },
+    "median_seconds": 1.9,
+    "cost_per_1000": 13.67,
+    "mistakes": []
+  }
+}
