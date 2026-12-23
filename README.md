@@ -423,8 +423,8 @@ answers at least 90% correctly.
 
 Results so far, for six models of two providers: [`evals/COMPARISON.md`](evals/COMPARISON.md). Five of the six
 answered everything correctly, so price and speed decide. None invented a number, so on these questions the checks
-prevented no mistake. They stay because the exam is small and a false number is expensive, and because they cost
-nothing when the model behaves.
+prevented no mistake. They stay because the exam is small and a false number is expensive. Their price is
+that a polite refusal in the model's own words is replaced by a fixed one, and sometimes one extra model call.
 
 ## Design decisions
 
