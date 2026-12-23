@@ -9,8 +9,14 @@ import pytest
 from app.ai.assistant import Answer, Outcome
 from app.ai.llm import LLMReply, Message
 from app.ai.tools import ToolResult, ToolStatus
+from app.clock import FixedClock
 from app.config import Settings
 from app.db import SessionFactory
+from app.models import CarStatus
+from app.repositories.rentals import RentalState
+from app.services.cars import CarService
+from app.services.fleet import FleetService
+from app.services.rentals import RentalService
 from evals.compare import Model, Summary, best_value, summarize, write_report
 from evals.run import (
     Attempt,
@@ -29,6 +35,15 @@ from evals.run import (
 )
 from tests.ai.fake_llm import FakeLLM, say, use_tool
 
+# The answer is not in the raw data, but follows from it.
+WORDED_OR_CALCULATED = {
+    "free-for-dates",
+    "share-rentable",
+    "sum-of-two",
+    "average-year",
+    "late-fee",
+}
+
 CASE = Case(
     "x", "normal", "?", tools=["get_available_cars"], must_match=["5"], must_not_match=["9"]
 )
@@ -39,7 +54,7 @@ def test_expected_facts_are_really_in_the_data(
 ) -> None:
     """A model that repeats raw tool results must pass every question about names and numbers."""
     load_data(sessions)
-    cases = [case for case in load_cases() if case.tools and case.id != "free-for-dates"]
+    cases = [case for case in load_cases() if case.tools and case.id not in WORDED_OR_CALCULATED]
 
     def repeat_data(messages: Sequence[Message]) -> LLMReply:
         return say(messages[-1].content)
@@ -61,6 +76,21 @@ def test_the_booked_mazda_is_not_offered_for_its_dates(
     [result] = run_cases(build_assistant(llm, settings, sessions), [case])
     assert result.passed
     assert "Mazda" not in json.dumps(llm.last_tool_result)
+
+
+def test_answers_that_need_a_calculation(
+    sessions: SessionFactory, settings: Settings, clock: FixedClock
+) -> None:
+    load_data(sessions)
+    stats = FleetService(sessions, clock).statistics()
+    assert round(100 * stats.rentable_now / stats.total_cars) == 45
+    assert stats.ongoing_rentals + stats.upcoming_bookings == 7
+    in_maintenance = CarService(sessions, clock).list_cars(CarStatus.MAINTENANCE)
+    assert sum(car.year for car in in_maintenance) / len(in_maintenance) == 2020
+    ongoing = RentalService(sessions, clock).list_rentals(RentalState.ACTIVE)
+    assert sum(rental.days_overdue for rental in ongoing) * 100 == 300
+    oldest = min(FleetService(sessions, clock).rentable_now(), key=lambda car: car.year)
+    assert oldest.model.startswith("Fiat")
 
 
 @pytest.mark.parametrize(

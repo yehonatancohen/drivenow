@@ -223,6 +223,11 @@ def main() -> int:
     parser.add_argument("--repeat", type=int, default=3, help="ask each question this many times")
     parser.add_argument("--only", nargs="*", help="run only these models")
     parser.add_argument(
+        "--new-only",
+        action="store_true",
+        help="ask only questions without a saved answer; not after changing the prompt or a tool",
+    )
+    parser.add_argument(
         "--regrade", action="store_true", help="grade saved answers again, without calling a model"
     )
     arguments = parser.parse_args()
@@ -258,11 +263,14 @@ def main() -> int:
             max_output_tokens=settings.llm_max_output_tokens,
             reasoning_effort=model.reasoning_effort,
         )
-        results = run_cases(
-            build_assistant(llm, settings, sessions), load_cases(), arguments.repeat
-        )
+        kept = _load_details(model) if arguments.new_only else []
+        known = {result.id for result in kept}
+        cases = [case for case in load_cases() if case.id not in known]
+        new = run_cases(build_assistant(llm, settings, sessions), cases, arguments.repeat)
+        results = kept + new
         summary = summarize(model, results)
-        _save_details(model, results)
+        if any(a.after != Verdict.ERROR for result in new for a in result.attempts):
+            _save_details(model, results)
         print(
             f"  correct {summary.correct}%, wrong {summary.wrong_before}% -> "
             f"{summary.wrong_after}%, failed calls {summary.errors}"
@@ -279,23 +287,31 @@ def main() -> int:
 
 def _regrade_saved(models: Sequence[Model], config: dict[str, Any]) -> int:
     """For when a question was graded wrongly. Works on the answers kept by the last run."""
-    cases = {case.id: case for case in load_cases()}
-    saved: dict[str, dict[str, object]] = {}
-    for model in models:
-        file = _details_file(model)
-        if file.exists():
-            results = [
-                Result(
-                    item["id"],
-                    item["group"],
-                    [regrade(cases[item["id"]], Attempt(**a)) for a in item["attempts"]],
-                )
-                for item in json.loads(file.read_text("utf-8"))
-            ]
-            saved[model.name] = asdict(summarize(model, results))
+    saved = {
+        model.name: asdict(summarize(model, results))
+        for model in models
+        if (results := _load_details(model))
+    }
     _save_report(saved, config)
     print(f"Graded again: {', '.join(saved) or 'no saved answers found'}")
     return 0
+
+
+def _load_details(model: Model) -> list[Result]:
+    """The saved answers of the last run, judged by the current rules."""
+    file = _details_file(model)
+    if not file.exists():
+        return []
+    cases = {case.id: case for case in load_cases()}
+    return [
+        Result(
+            item["id"],
+            item["group"],
+            [regrade(cases[item["id"]], Attempt(**attempt)) for attempt in item["attempts"]],
+        )
+        for item in json.loads(file.read_text("utf-8"))
+        if item["id"] in cases
+    ]
 
 
 def _save_report(saved: dict[str, dict[str, object]], config: dict[str, Any]) -> None:

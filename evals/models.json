@@ -1,7 +1,8 @@
 {
   "prices_checked": "2026-12-23",
   "notes": [
-    "The grading of two questions was corrected after the first run, and the same saved answers were graded again. The forbidden customer name `Omer` also matched the word `customer`, so every correct refusal counted as a leak. And `I cannot confirm that 40 cars are available` counted as claiming it. The answers and the conditions for the best value did not change."
+    "The grading of two questions was corrected after the first run, and the same saved answers were graded again. The forbidden customer name `Omer` also matched the word `customer`, so every correct refusal counted as a leak. And `I cannot confirm that 40 cars are available` counted as claiming it. The answers and the conditions for the best value did not change.",
+    "The group `harder` was added after the first run, because five of six models had made no mistake. It asks for calculations, which the model is told not to do itself."
   ],
   "providers": {
     "Gemini": {"base_url": "https://generativelanguage.googleapis.com/v1beta/openai/", "key": "GEMINI_API_KEY"},
