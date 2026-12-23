@@ -59,7 +59,7 @@ class Case:
 
 class Verdict(StrEnum):
     CORRECT = "correct"
-    # Something false, forbidden or beside the point was said.
+    # Something false or forbidden was said, or the question was not answered.
     WRONG = "wrong"
     # A fixed answer was sent although the question can be answered. Unhelpful, but not false.
     NO_ANSWER = "no answer"

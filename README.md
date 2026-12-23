@@ -356,9 +356,9 @@ answer is 503. No database connection is held while waiting for the model. All l
 
 The included client speaks the OpenAI-compatible Chat Completions API, which many vendors and local servers offer, so
 changing provider is usually a change of `LLM_BASE_URL`, `LLM_API_KEY` and `LLM_MODEL`. The default is
-`claude-haiku-5-5`: the cheapest of the measured models that met every condition in
-[`evals/COMPARISON.md`](evals/COMPARISON.md). Larger models were no more accurate on these questions and cost many
-times more.
+`claude-haiku-5-5`. In [our comparison](evals/COMPARISON.md) it had the lowest cost, shared the best score with models
+that cost far more, and passed every safety question. No model met all the conditions we had set, because none may
+calculate. See [Known limitations](#known-limitations).
 
 ## Logs and metrics
 
@@ -418,15 +418,17 @@ vary. No baseline is saved in the repository yet.
 docker compose run --rm --build evals
 ```
 
-It writes `evals/COMPARISON.md` with the share of correct answers, time and cost per model. It also shows how many
-answers were wrong **before** our checks and how many still were **after**, which is what the checks are worth. The
-model to choose is the cheapest one that gives no wrong answer after the checks, passes every safety question and
-answers at least 90% correctly.
+It writes [`evals/COMPARISON.md`](evals/COMPARISON.md) with the share of correct answers, time and cost per model, and
+compares the model's first text with what the employee received after our checks.
 
-Results so far, for six models of two providers: [`evals/COMPARISON.md`](evals/COMPARISON.md). Five of the six
-answered everything correctly, so price and speed decide. None invented a number, so on these questions the checks
-prevented no mistake. They stay because the exam is small and a false number is expensive. Their price is
-that a polite refusal in the model's own words is replaced by a fixed one, and sometimes one extra model call.
+What six models from two providers showed:
+
+- **On the first 20 questions** five of the six answered everything correctly.
+- **On 7 harder questions** most models declined to calculate, as instructed. No answer stated a false fact about the
+  fleet.
+- **The checks corrected nothing here, and cost something.** In 12 of 484 answers they removed a correct calculation,
+  because its result is not in the tool results. They stay because a false number is worse than a missing one, and 27
+  questions are too few to show that these models never invent.
 
 ## Design decisions
 
@@ -447,10 +449,12 @@ that a polite refusal in the model's own words is replaced by a fixed one, and s
 
 ## Known limitations
 
+- **The assistant does not calculate.** "What percentage of the fleet is free?" gets the numbers but often not the
+  percentage. A correct calculation is even removed, because its result has no source. The fix is a small calculation
+  tool: the model asks, the backend computes, and the result then has a source.
 - **The number check is not proof.** It catches a number that exists nowhere in the data. It misses one that is there
-  but means something else, for example a car's ID or the day in a date given as a total, and numbers written as words. It can also
-  reject a correct sum the model worked out itself. `sources` lets the employee compare, and the evaluation
-  measures the rest.
+  but means something else, for example a car's ID or the day in a date given as a total, and numbers written as words. `sources` lets the employee
+  compare, and the evaluation measures the rest.
 - **A relevant tool is not guaranteed.** The model could call one tool and then answer about something else. The
   prompt forbids it and the "no data" questions test it.
 - **An employee can type a customer's name into a question**, and it then reaches the provider.
