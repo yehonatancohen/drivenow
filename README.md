@@ -43,7 +43,7 @@ cp .env.example .env    # then set LLM_API_KEY, and run docker compose up again
 Requires Python 3.12 or later.
 
 ```bash
-docker compose up -d db
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d db
 python -m venv .venv && source .venv/bin/activate    # Windows: .venv\Scripts\activate
 pip install -r requirements-dev.txt
 cp .env.example .env
@@ -382,7 +382,7 @@ process and drift after a rollback.
 ## Tests and evaluation
 
 ```bash
-docker compose run --rm --build tests    # or: pytest, with PostgreSQL running
+docker compose run --rm --build tests    # or: pytest, with the database opened as above
 ```
 
 They use a separate database, need no API key and call no external service.
@@ -396,7 +396,7 @@ They use a separate database, need no API key and call no external service.
 **Tests check our code. The evaluation set checks the model**, which a scripted one cannot tell us about.
 
 ```bash
-python -m evals.run                   # needs LLM_API_KEY and PostgreSQL
+python -m evals.run                   # needs LLM_API_KEY and the database
 python -m evals.run --model other     # the same exam for another model
 python -m evals.run --save-baseline   # compare later runs to this one
 ```
