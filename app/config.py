@@ -16,8 +16,8 @@ class Settings(BaseSettings):
     seed_demo_data: bool = False
 
     llm_api_key: SecretStr | None = None
-    llm_base_url: str = "https://api.openai.com/v1"
-    llm_model: str = "gpt-6-luna"
+    llm_base_url: str = "https://api.anthropic.com/v1/"
+    llm_model: str = "claude-haiku-5-5"
     llm_reasoning_effort: str | None = None
     llm_timeout_seconds: float = 15
     llm_max_retries: int = 1

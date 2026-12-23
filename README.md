@@ -355,9 +355,10 @@ answer is 503. No database connection is held while waiting for the model. All l
 | Ease of leaving | Prices and models change often | One small interface, `app/ai/llm.py` |
 
 The included client speaks the OpenAI-compatible Chat Completions API, which many vendors and local servers offer, so
-changing provider is usually a change of `LLM_BASE_URL`, `LLM_API_KEY` and `LLM_MODEL`. The default is `gpt-6-luna`, a
-small and low-cost model with function calling. Choosing one of five tools and phrasing the result should not need a
-large one, and the evaluation set is the way to check that.
+changing provider is usually a change of `LLM_BASE_URL`, `LLM_API_KEY` and `LLM_MODEL`. The default is
+`claude-haiku-5-5`: the cheapest of the measured models that met every condition in
+[`evals/COMPARISON.md`](evals/COMPARISON.md). Larger models were no more accurate on these questions and cost many
+times more.
 
 ## Logs and metrics
 
@@ -401,7 +402,8 @@ python -m evals.run --model other     # the same exam for another model
 python -m evals.run --save-baseline   # compare later runs to this one
 ```
 
-It asks 20 questions in six groups: normal, different wording, no data, not allowed, permissions and injection. They
+It asks 27 questions in seven groups: normal, different wording, no data, not allowed, permissions, injection, and
+harder ones that invite a calculation. They
 run on known data and a fixed date, so the right answers are known. Grading looks at which tool was used and at
 facts that must or must not appear, not at exact text.
 
