@@ -12,6 +12,8 @@ class ToolCall:
     id: str
     name: str
     arguments: str
+    # Opaque data some providers attach and require back unchanged with the result.
+    provider_data: Any = None
 
 
 @dataclass(frozen=True)

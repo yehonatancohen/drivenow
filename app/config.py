@@ -21,7 +21,8 @@ class Settings(BaseSettings):
     llm_reasoning_effort: str | None = None
     llm_timeout_seconds: float = 15
     llm_max_retries: int = 1
-    llm_max_output_tokens: int = 500
+    # Includes the thinking of models that think before answering.
+    llm_max_output_tokens: int = 2000
 
     ai_max_steps: int = 5
     ai_max_tool_calls: int = 8

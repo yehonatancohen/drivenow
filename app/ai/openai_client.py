@@ -56,15 +56,25 @@ class OpenAICompatibleClient:
         if not response.choices:
             raise LLMError("EmptyResponse")
         message = response.choices[0].message
+        usage = response.usage
         return LLMReply(
             text=message.content or "",
             tool_calls=[
-                ToolCall(call.id, call.function.name, call.function.arguments)
+                ToolCall(
+                    call.id,
+                    call.function.name,
+                    call.function.arguments,
+                    # Gemini signs its calls and refuses the next request without the signature.
+                    (call.model_extra or {}).get("extra_content"),
+                )
                 for call in message.tool_calls or []
                 if call.type == "function"
             ],
-            input_tokens=response.usage.prompt_tokens if response.usage else 0,
-            output_tokens=response.usage.completion_tokens if response.usage else 0,
+            input_tokens=usage.prompt_tokens if usage else 0,
+            # Thinking is billed as output, but some providers count it only in the total.
+            output_tokens=max(usage.completion_tokens, usage.total_tokens - usage.prompt_tokens)
+            if usage
+            else 0,
         )
 
 
@@ -76,6 +86,7 @@ def _to_api(message: Message) -> dict[str, Any]:
                 "id": call.id,
                 "type": "function",
                 "function": {"name": call.name, "arguments": call.arguments},
+                **({"extra_content": call.provider_data} if call.provider_data else {}),
             }
             for call in message.tool_calls
         ]

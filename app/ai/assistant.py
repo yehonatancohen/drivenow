@@ -76,10 +76,15 @@ class Answer:
     text: str
     outcome: Outcome
     sources: list[ToolResult] = field(default_factory=list)
+    # What the model wrote first, before any check. For evaluation only: never sent or logged.
+    draft: str = ""
+    input_tokens: int = 0
+    output_tokens: int = 0
 
 
 @dataclass
 class _Usage:
+    draft: str = ""
     steps: int = 0
     input_tokens: int = 0
     output_tokens: int = 0
@@ -111,6 +116,8 @@ class Assistant:
         try:
             answer = self._converse(employee, question, started, usage, results)
             outcome = answer.outcome
+            answer.draft = usage.draft
+            answer.input_tokens, answer.output_tokens = usage.input_tokens, usage.output_tokens
             return answer
         except LLMError as error:
             logger.error("ai.provider_failed", extra={"error": str(error)})
@@ -141,6 +148,7 @@ class Assistant:
             usage.input_tokens += reply.input_tokens
             usage.output_tokens += reply.output_tokens
             if not reply.tool_calls:
+                usage.draft = usage.draft or reply.text
                 answer = self._conclude(reply, results, employee)
                 if answer.outcome != Outcome.ANSWERED or self._numbers_are_supported(answer):
                     return answer

@@ -40,7 +40,7 @@ def provider() -> Iterator[Provider]:
                 "created": 0,
                 "model": "test",
                 "choices": [{"index": 0, "finish_reason": "stop", "message": message}],
-                "usage": {"prompt_tokens": 7, "completion_tokens": 3, "total_tokens": 10},
+                "usage": {"prompt_tokens": 7, "completion_tokens": 3, "total_tokens": 15},
             }
             self.send_response(status)
             self.send_header("Content-Type", "application/json")
@@ -81,6 +81,7 @@ def test_tool_call_round_trip(
         "id": "abc",
         "type": "function",
         "function": {"name": "get_available_cars", "arguments": "{}"},
+        "extra_content": {"google": {"thought_signature": "signed"}},
     }
     provider.replies = [
         (200, {"role": "assistant", "content": None, "tool_calls": [call]}),
@@ -90,8 +91,9 @@ def test_tool_call_round_trip(
     question = Message("user", "How many?")
 
     first = client.complete([question], [TOOL], timeout=5)
-    assert first.tool_calls == [ToolCall("abc", "get_available_cars", "{}")]
-    assert (first.input_tokens, first.output_tokens) == (7, 3)
+    signature = call["extra_content"]
+    assert first.tool_calls == [ToolCall("abc", "get_available_cars", "{}", signature)]
+    assert (first.input_tokens, first.output_tokens) == (7, 8)
 
     history = [
         question,
