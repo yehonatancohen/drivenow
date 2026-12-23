@@ -52,6 +52,15 @@ def test_each_route_needs_its_role(
     assert client.request(method, path, json=body, headers=keys[lowest_role]).status_code < 300
 
 
+def test_permission_is_checked_before_the_request_body(
+    client: TestClient, keys: dict[str, dict[str, str]]
+) -> None:
+    """Someone without permission learns nothing about what the request should look like."""
+    incomplete = {"car_id": 1}
+    assert client.post("/rentals", json=incomplete, headers=keys["viewer"]).status_code == 403
+    assert client.post("/rentals", json=incomplete, headers=keys["operator"]).status_code == 422
+
+
 def test_rental_flow(client: TestClient, keys: dict[str, dict[str, str]]) -> None:
     client.headers.update(keys["admin"])
     car = client.post("/cars", json={"model": " Kia Niro ", "year": 2024})

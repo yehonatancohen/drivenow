@@ -185,3 +185,16 @@ def test_list_by_state(sessions: SessionFactory, rentals: RentalService) -> None
     rentals.book(car_id, "Dana", jan(25), jan(28))
     for state in RentalState:
         assert [rental.state for rental in rentals.list_rentals(state)] == [state]
+
+
+def test_a_rental_across_a_clock_change(sessions: SessionFactory) -> None:
+    """Rentals are counted in days, so a day of 23 hours changes nothing."""
+    car_id = add_car(sessions)
+    before = RentalService(sessions, FixedClock(datetime(2027, 3, 25, 23, 30, tzinfo=UTC)))
+    rental = before.rent_now(car_id, "Dana", date(2027, 3, 27))
+    assert rental.start_date == date(2027, 3, 26)
+    # 23:30 on the return day, already summer time: due today and not late.
+    last_minutes = RentalService(sessions, FixedClock(datetime(2027, 3, 27, 20, 30, tzinfo=UTC)))
+    assert not last_minutes.get(rental.id).is_overdue
+    next_day = RentalService(sessions, FixedClock(datetime(2027, 3, 27, 21, 0, tzinfo=UTC)))
+    assert next_day.get(rental.id).days_overdue == 1
