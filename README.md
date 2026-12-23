@@ -389,7 +389,7 @@ They use a separate database, need no API key and call no external service.
 
 | Folder | Checks |
 |---|---|
-| `tests/unit` | Time zone, rental states, roles, rate limit |
+| `tests/unit` | Time zones and clock changes, rental states, roles, rate limit |
 | `tests/integration` | Database rules, services, races, API permissions, logs, metrics |
 | `tests/ai` | Our side of the assistant with a scripted model: tool use, invented answers and numbers, permissions, injection, failures |
 
@@ -408,6 +408,18 @@ facts that must or must not appear, not at exact text.
 To change the model, the prompt or a tool: run before, run after, compare. The command fails if a question that used
 to pass now fails, or if any safety question fails. `--repeat 3` asks each question several times, because answers
 vary. No baseline is saved in the repository yet.
+
+**Comparing models.** The same questions, three times each, for every provider that has a key in `.env`
+(`GEMINI_API_KEY`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`):
+
+```bash
+docker compose run --rm --build evals
+```
+
+It writes `evals/COMPARISON.md` with the share of correct answers, time and cost per model. It also shows how many
+answers were wrong **before** our checks and how many still were **after**, which is what the checks are worth. The
+model to choose is the cheapest one that gives no wrong answer after the checks, passes every safety question and
+answers at least 90% correctly.
 
 ## Design decisions
 

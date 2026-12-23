@@ -35,6 +35,26 @@ services:
     volumes:
       - app-logs:/srv/logs
 
+  # Run with: docker compose run --rm --build evals
+  evals:
+    build:
+      context: .
+      target: app
+    profiles: ["evals"]
+    depends_on:
+      db:
+        condition: service_healthy
+    # Provider keys come from .env.
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATABASE_URL: postgresql+psycopg://drivenow:drivenow@db:5432/drivenow
+    volumes:
+      # The report is written back to the project folder.
+      - ./evals:/srv/evals
+    command: python -m evals.compare
+
   # Run with: docker compose run --rm tests
   tests:
     build:

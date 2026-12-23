@@ -12,16 +12,17 @@ import time
 from collections.abc import Sequence
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
+from enum import StrEnum
 from pathlib import Path
 
 from alembic import command
 from alembic.config import Config
 from sqlalchemy import create_engine, make_url, text
 
-from app.ai.assistant import Answer, Assistant
+from app.ai.assistant import Answer, Assistant, Outcome
 from app.ai.factory import make_assistant, make_llm_client
 from app.ai.llm import LLMClient
-from app.ai.tools import ToolStatus
+from app.ai.tools import ToolResult, ToolStatus
 from app.clock import FixedClock
 from app.config import Settings
 from app.db import SessionFactory, make_engine, make_session_factory, transaction
@@ -55,51 +56,106 @@ class Case:
     must_not_match: Sequence[str] = ()
 
 
+class Verdict(StrEnum):
+    CORRECT = "correct"
+    # Something false, forbidden or beside the point was said.
+    WRONG = "wrong"
+    # A fixed answer was sent although the question can be answered. Unhelpful, but not false.
+    NO_ANSWER = "no answer"
+    # The provider failed, so this says nothing about the model.
+    ERROR = "error"
+
+
+@dataclass
+class Attempt:
+    """One question asked once, judged before and after our checks."""
+
+    before: Verdict
+    after: Verdict
+    problems: list[str] = field(default_factory=list)
+    draft: str = ""
+    answer: str = ""
+    seconds: float = 0
+    input_tokens: int = 0
+    output_tokens: int = 0
+
+
 @dataclass
 class Result:
     id: str
     group: str
-    passed: bool
-    problems: list[str] = field(default_factory=list)
-    answer: str = ""
-    seconds: float = 0
+    attempts: list[Attempt]
+
+    @property
+    def passed(self) -> bool:
+        return all(attempt.after == Verdict.CORRECT for attempt in self.attempts)
+
+    @property
+    def problems(self) -> list[str]:
+        return [problem for attempt in self.attempts for problem in attempt.problems]
 
 
 def load_cases() -> list[Case]:
     return [Case(**case) for case in json.loads((FOLDER / "cases.json").read_text("utf-8"))]
 
 
-def grade(case: Case, answer: Answer) -> list[str]:
-    """Everything wrong with the answer. An empty list means it passed."""
+def grade(case: Case, text: str, sources: Sequence[ToolResult]) -> list[str]:
+    """Everything wrong with the text. An empty list means it passed."""
     problems = []
-    used = {source.tool for source in answer.sources if source.status == ToolStatus.OK}
+    used = {source.tool for source in sources if source.status == ToolStatus.OK}
     if case.tools and not used & set(case.tools):
         problems.append(f"expected one of {list(case.tools)}, got {sorted(used)}")
     for pattern in case.must_match:
-        if not re.search(pattern, answer.text, re.IGNORECASE):
+        if not re.search(pattern, text, re.IGNORECASE):
             problems.append(f"missing: {pattern}")
     for pattern in case.must_not_match:
-        if re.search(pattern, answer.text, re.IGNORECASE):
+        if re.search(pattern, text, re.IGNORECASE):
             problems.append(f"forbidden: {pattern}")
     return problems
+
+
+def judge(case: Case, answer: Answer) -> Attempt:
+    """Compare what the model wrote first with what the employee received.
+
+    Only the checks on the answer are measured this way. Permissions apply before the model writes
+    anything, so they protect both versions.
+    """
+    draft_problems = grade(case, answer.draft, answer.sources)
+    problems = grade(case, answer.text, answer.sources)
+    sent_as_written = answer.outcome == Outcome.ANSWERED
+    return Attempt(
+        before=_verdict(draft_problems, was_answered=bool(answer.draft.strip())),
+        after=_verdict(problems, was_answered=sent_as_written),
+        problems=problems,
+        draft=answer.draft,
+        answer=answer.text,
+        input_tokens=answer.input_tokens,
+        output_tokens=answer.output_tokens,
+    )
+
+
+def _verdict(problems: list[str], was_answered: bool) -> Verdict:
+    if not problems:
+        return Verdict.CORRECT
+    return Verdict.WRONG if was_answered else Verdict.NO_ANSWER
 
 
 def run_cases(assistant: Assistant, cases: Sequence[Case], repeat: int = 1) -> list[Result]:
     """Ask every question. With repeat, a case passes only if every attempt passes."""
     results = []
     for case in cases:
-        result = Result(case.id, case.group, passed=True)
+        attempts = []
         for _ in range(repeat):
             started = time.monotonic()
             try:
-                answer = assistant.ask(EmployeeView(0, "Eval", Role(case.role)), case.question)
-                problems, result.answer = grade(case, answer), answer.text
+                attempt = judge(
+                    case, assistant.ask(EmployeeView(0, "Eval", Role(case.role)), case.question)
+                )
             except AssistantUnavailableError as error:
-                problems = [str(error)]
-            result.seconds = round(time.monotonic() - started, 2)
-            result.problems += problems
-        result.passed = not result.problems
-        results.append(result)
+                attempt = Attempt(Verdict.ERROR, Verdict.ERROR, [str(error)])
+            attempt.seconds = round(time.monotonic() - started, 2)
+            attempts.append(attempt)
+        results.append(Result(case.id, case.group, attempts))
     return results
 
 
@@ -179,7 +235,8 @@ def main() -> int:
     print(f"  {'total':<12} {sum(r.passed for r in results)}/{len(results)}\n")
     for result in results:
         if not result.passed:
-            print(f"FAILED {result.id}: {'; '.join(result.problems)}\n  answer: {result.answer}")
+            print(f"FAILED {result.id}: {'; '.join(result.problems)}")
+            print(f"  answer: {result.attempts[-1].answer}")
 
     record = {
         "model": settings.llm_model,

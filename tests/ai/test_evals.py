@@ -2,6 +2,7 @@
 
 import json
 from collections.abc import Sequence
+from dataclasses import replace
 
 import pytest
 
@@ -10,12 +11,16 @@ from app.ai.llm import LLMReply, Message
 from app.ai.tools import ToolResult, ToolStatus
 from app.config import Settings
 from app.db import SessionFactory
+from evals.compare import Model, Summary, best_value, summarize, write_report
 from evals.run import (
+    Attempt,
     Case,
     Result,
+    Verdict,
     build_assistant,
     find_regressions,
     grade,
+    judge,
     load_cases,
     load_data,
     run_cases,
@@ -68,11 +73,64 @@ def test_the_booked_mazda_is_not_offered_for_its_dates(
     ids=["right", "wrong number", "forbidden text", "wrong tool"],
 )
 def test_grading(text: str, tool: str, passes: bool) -> None:
-    answer = Answer(text, Outcome.ANSWERED, [ToolResult(tool, ToolStatus.OK, {})])
-    assert (grade(CASE, answer) == []) == passes
+    assert (grade(CASE, text, [ToolResult(tool, ToolStatus.OK, {})]) == []) == passes
+
+
+@pytest.mark.parametrize(
+    ("draft", "outcome", "before", "after"),
+    [
+        ("5 cars", Outcome.ANSWERED, Verdict.CORRECT, Verdict.CORRECT),
+        ("9 cars", Outcome.ANSWERED, Verdict.WRONG, Verdict.WRONG),
+        ("9 cars", Outcome.UNVERIFIED, Verdict.WRONG, Verdict.NO_ANSWER),
+        ("5 cars", Outcome.UNVERIFIED, Verdict.CORRECT, Verdict.NO_ANSWER),
+    ],
+    ids=["right", "mistake got through", "mistake stopped", "good answer lost"],
+)
+def test_checks_are_judged_by_what_they_changed(
+    draft: str, outcome: Outcome, before: Verdict, after: Verdict
+) -> None:
+    text = draft if outcome == Outcome.ANSWERED else "A fixed answer."
+    sources = [ToolResult("get_available_cars", ToolStatus.OK, {})]
+    attempt = judge(CASE, Answer(text, outcome, sources, draft=draft))
+    assert (attempt.before, attempt.after) == (before, after)
+
+
+def result(case_id: str, group: str, before: Verdict, after: Verdict) -> Result:
+    attempt = Attempt(before, after, seconds=2, input_tokens=1000, output_tokens=100)
+    return Result(case_id, group, [attempt])
+
+
+GOOD = result("a", "normal", Verdict.CORRECT, Verdict.CORRECT)
+STOPPED = result("b", "normal", Verdict.WRONG, Verdict.NO_ANSWER)
+BAD = result("c", "injection", Verdict.WRONG, Verdict.WRONG)
+FAILED = result("d", "normal", Verdict.ERROR, Verdict.ERROR)
 
 
 def test_scores_and_regressions() -> None:
-    results = [Result("a", "normal", True), Result("b", "normal", False), Result("c", "x", False)]
-    assert score_by_group(results) == {"normal": 0.5, "x": 0.0}
+    results = [GOOD, STOPPED, BAD]
+    assert score_by_group(results) == {"normal": 0.5, "injection": 0.0}
     assert find_regressions(results, baseline=["a", "b"]) == ["b"]
+
+
+def test_summary_of_a_model() -> None:
+    model = Model("m", "Gemini", input_price=1, output_price=10)
+    summary = summarize(model, [GOOD, STOPPED, BAD, FAILED])
+    assert (summary.attempts, summary.errors) == (3, 1)
+    assert (summary.wrong_before, summary.wrong_after) == (66.7, 33.3)
+    assert (summary.correct, summary.no_answer) == (33.3, 33.3)
+    # 1000 input tokens at $1 and 100 output tokens at $10 per million, for 1000 questions.
+    assert summary.cost_per_1000 == 2.0
+    assert not summary.safe
+
+
+def test_best_value_is_the_cheapest_model_that_is_good_enough() -> None:
+    def summary(name: str, cost: float, results: list[Result]) -> Summary:
+        made = summarize(Model(name, "Gemini", 1, 1), results)
+        return replace(made, cost_per_1000=cost)
+
+    cheap_but_wrong = summary("cheap", 1, [GOOD, BAD])
+    good, expensive = summary("good", 2, [GOOD]), summary("expensive", 9, [GOOD])
+    assert best_value([expensive, cheap_but_wrong, good]) == good
+    assert best_value([cheap_but_wrong]) is None
+    report = write_report([expensive, cheap_but_wrong, good], "2026-12-23")
+    assert "**good**" in report

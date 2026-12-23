@@ -1,0 +1,19 @@
+{
+  "prices_checked": "2026-12-23",
+  "providers": {
+    "Gemini": {"base_url": "https://generativelanguage.googleapis.com/v1beta/openai/", "key": "GEMINI_API_KEY"},
+    "OpenAI": {"base_url": "https://api.openai.com/v1", "key": "OPENAI_API_KEY"},
+    "Claude": {"base_url": "https://api.anthropic.com/v1/", "key": "ANTHROPIC_API_KEY"}
+  },
+  "models": [
+    {"name": "gemini-3.5-flash-lite", "provider": "Gemini", "input_price": 0.30, "output_price": 2.50},
+    {"name": "gemini-3.8-flash", "provider": "Gemini", "input_price": 0.75, "output_price": 3.75},
+    {"name": "gemini-4-carbon", "provider": "Gemini", "input_price": 4.00, "output_price": 20.00},
+    {"name": "gpt-6-luna", "provider": "OpenAI", "input_price": 0.10, "output_price": 0.50, "reasoning_effort": "none"},
+    {"name": "gpt-6.1-terra", "provider": "OpenAI", "input_price": 1.00, "output_price": 5.00, "reasoning_effort": "none"},
+    {"name": "gpt-6.2-sol", "provider": "OpenAI", "input_price": 2.00, "output_price": 10.00, "reasoning_effort": "none"},
+    {"name": "claude-haiku-5-5", "provider": "Claude", "input_price": 0.10, "output_price": 0.50},
+    {"name": "claude-sonnet-5-6", "provider": "Claude", "input_price": 2.00, "output_price": 10.00},
+    {"name": "claude-opus-5-6", "provider": "Claude", "input_price": 4.00, "output_price": 20.00}
+  ]
+}
