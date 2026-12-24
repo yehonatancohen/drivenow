@@ -93,8 +93,13 @@ class RentalService:
         return view
 
     def cancel(self, rental_id: int) -> RentalView:
+        """Cancel a booking that was not picked up.
+
+        An expired one can be cancelled too. The database still holds its past dates, which can
+        stand in the way of extending a late rental.
+        """
         with self._locked(rental_id) as (session, it):
-            if it.state != RentalState.BOOKED:
+            if it.state not in (RentalState.BOOKED, RentalState.EXPIRED):
                 raise ConflictError(f"The rental is {it.state}, so it cannot be cancelled.")
             _must(it.rentals.mark_cancelled(rental_id, self._clock.now()))
             view = self._view(session, rental_id, it.car)

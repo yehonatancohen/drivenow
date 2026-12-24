@@ -67,6 +67,25 @@ def test_maintenance_reports_the_bookings_it_puts_at_risk(
     assert len(affected) == 2
 
 
+def test_the_estimate_changes_only_when_it_is_mentioned(
+    sessions: SessionFactory, cars: CarService
+) -> None:
+    car_id = add_car(sessions, CarStatus.MAINTENANCE, jan(20))
+    kept, _ = cars.update(car_id, CarChanges(status=CarStatus.MAINTENANCE))
+    assert kept.maintenance_until == jan(20)
+    removed, _ = cars.update(car_id, CarChanges(clear_maintenance_until=True))
+    assert (removed.status, removed.maintenance_until) == (CarStatus.MAINTENANCE, None)
+
+
+def test_maintenance_suggests_replacement_cars(
+    sessions: SessionFactory, cars: CarService, rentals: RentalService
+) -> None:
+    car_id, spare = add_car(sessions), add_car(sessions)
+    rentals.book(car_id, "Dana", jan(18), jan(20))
+    _, [booking] = cars.update(car_id, CarChanges(status=CarStatus.MAINTENANCE))
+    assert [car.id for car in booking.replacement_cars] == [spare]
+
+
 def test_a_deleted_car_disappears_but_its_history_stays(
     sessions: SessionFactory, cars: CarService, rentals: RentalService
 ) -> None:

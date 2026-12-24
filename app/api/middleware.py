@@ -5,7 +5,7 @@ import uuid
 from fastapi import FastAPI, Request, Response
 from starlette.middleware.base import RequestResponseEndpoint
 
-from app.logging_setup import request_id
+from app.logging_setup import RequestContext, request_context
 from app.metrics import Metrics
 
 logger = logging.getLogger(__name__)
@@ -16,7 +16,7 @@ def register_request_middleware(app: FastAPI, metrics: Metrics) -> None:
     async def observe(request: Request, call_next: RequestResponseEndpoint) -> Response:
         """Give the request an ID, measure it, and log its outcome."""
         current_id = uuid.uuid4().hex
-        token = request_id.set(current_id)
+        token = request_context.set(RequestContext(request_id=current_id))
         started = time.perf_counter()
         status = 500
         try:
@@ -38,4 +38,4 @@ def register_request_middleware(app: FastAPI, metrics: Metrics) -> None:
                     "duration_ms": round(seconds * 1000, 1),
                 },
             )
-            request_id.reset(token)
+            request_context.reset(token)

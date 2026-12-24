@@ -31,6 +31,9 @@ This starts PostgreSQL, applies the migrations, adds demo data and serves the AP
 | `demo-operator-key` | operator | Also see and manage rentals, and manage cars |
 | `demo-admin-key` | admin | Also delete cars |
 
+These keys are public. For real use set `SEED_DEMO_DATA=false` in `.env` **before the first start**. Turning it off later
+does not remove keys that already exist.
+
 The assistant needs a key for a model provider. Without one everything else works, and `/ai/ask` answers 503.
 
 ```bash
@@ -255,6 +258,9 @@ Other rules:
 - An overdue car cannot be promised to anyone, because nobody knows when it will be back.
 - Deleting is final and is refused while the car is rented or booked. The row stays, so past rentals keep their
   car.
+- Editing a car changes only the fields that were sent. `"maintenance_until": null` removes the estimate.
+- An expired booking can still be cancelled. The database keeps its past dates until then, which can block extending a
+  late rental.
 - "Today" is the date in `BUSINESS_TIMEZONE`. Timestamps are stored in UTC.
 
 ## Concurrent requests
@@ -356,13 +362,13 @@ answer is 503. No database connection is held while waiting for the model. All l
 
 The included client speaks the OpenAI-compatible Chat Completions API, which many vendors and local servers offer, so
 changing provider is usually a change of `LLM_BASE_URL`, `LLM_API_KEY` and `LLM_MODEL`. The default is
-`claude-haiku-5-5`. In [our comparison](evals/COMPARISON.md) it had the lowest cost, shared the best score with models
-that cost far more, and passed every safety question. No model met all the conditions we had set, because none may
-calculate. See [Known limitations](#known-limitations).
+`claude-haiku-5-5`, the cheapest of the models that met every condition in
+[our comparison](evals/COMPARISON.md). The grading was corrected after the first results, and the report says how.
 
 ## Logs and metrics
 
-Logs are JSON, to the console and to `logs/drivenow.log`. Every line of one request shares a `request_id`, which is
+Logs are JSON, to the console and to `logs/drivenow.log`. Every line of one request shares a `request_id` and the
+`employee_id` of the sender. The request ID is
 also in the `X-Request-ID` response header. For the assistant they record the employee ID, tools, outcome, tokens
 and time. They never contain customer names, API keys, or the question and answer. Database errors are logged
 without their text, because PostgreSQL includes the rejected row in it.
@@ -377,7 +383,7 @@ without their text, because PostgreSQL includes the rejected row in it.
 | `drivenow_http_request_seconds` | Response time. Average: `rate(..._sum[5m]) / rate(..._count[5m])` |
 | `drivenow_ai_requests_total`, `_ai_request_seconds`, `_ai_tool_calls_total`, `_ai_tokens_total` | The assistant |
 
-Fleet numbers are counted in the database when they are read. A counter in memory would restart from zero with the
+Fleet numbers are counted in the database when they are read, all from one snapshot so that they agree with each other. A counter in memory would restart from zero with the
 process and drift after a rollback.
 
 ## Tests and evaluation
@@ -424,8 +430,8 @@ compares the model's first text with what the employee received after our checks
 What six models from two providers showed:
 
 - **On the first 20 questions** five of the six answered everything correctly.
-- **On 7 harder questions** most models declined to calculate, as instructed. No answer stated a false fact about the
-  fleet.
+- **On 7 harder questions** most models declined to calculate, as instructed, and gave the data without the result. No
+  answer stated a false fact about the fleet.
 - **The checks corrected nothing here, and cost something.** In 12 of 484 answers they removed a correct calculation,
   because its result is not in the tool results. They stay because a false number is worse than a missing one, and 27
   questions are too few to show that these models never invent.

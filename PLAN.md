@@ -290,6 +290,7 @@ Edge cases:
 | Previous customer is late and the next one arrives | Pickup is rejected; staff rebook onto another car |
 | New booking for a car that is overdue | Rejected until it is back, since nobody knows when that is |
 | Customer never came | The booking expires by itself and no longer blocks deletion |
+| An expired booking blocks extending a late rental | Staff cancel it; the constraint cannot know that it expired |
 | Returning twice, or extending a finished rental | Rejected with 409 |
 | Early return | The remaining dates are free at once |
 

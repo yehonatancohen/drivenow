@@ -164,6 +164,18 @@ def test_cancelling_frees_the_dates(sessions: SessionFactory, rentals: RentalSer
     rentals.book(car_id, "Noam", jan(20), jan(22))
 
 
+def test_a_late_rental_can_be_extended_after_cancelling_an_expired_booking(
+    sessions: SessionFactory, rentals: RentalService
+) -> None:
+    car_id = add_car(sessions, CarStatus.IN_USE)
+    late = add_rental(sessions, car_id, jan(8), jan(10), picked_up=True)
+    no_show = add_rental(sessions, car_id, jan(10), jan(12))
+    with pytest.raises(ConflictError):
+        rentals.extend(late, jan(18))
+    rentals.cancel(no_show)
+    assert rentals.extend(late, jan(18)).end_date == jan(18)
+
+
 def test_overdue_starts_the_day_after_the_planned_return(sessions: SessionFactory) -> None:
     rental_id = add_rental(
         sessions, add_car(sessions, CarStatus.IN_USE), jan(10), jan(15), picked_up=True

@@ -9,7 +9,7 @@ from app.api.dependencies import EmployeeDep
 from app.api.schemas import Request as RequestBody
 from app.api.schemas import Response
 from app.errors import AssistantUnavailableError
-from app.logging_setup import request_id
+from app.logging_setup import current_request
 
 router = APIRouter(tags=["assistant"])
 
@@ -47,5 +47,5 @@ def ask(body: Question, employee: EmployeeDep, request: Request) -> dict[str, ob
         "answer": answer.text,
         "outcome": answer.outcome,
         "sources": answer.sources,
-        "request_id": request_id.get(),
+        "request_id": current_request().request_id,
     }

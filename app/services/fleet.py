@@ -34,7 +34,8 @@ class FleetService:
 
     def statistics(self) -> FleetStatistics:
         today = self._clock.today()
-        with transaction(self._sessions) as session:
+        # All queries must describe one moment, or a rental between them makes totals disagree.
+        with transaction(self._sessions, snapshot=True) as session:
             cars, rentals = CarRepository(session), RentalRepository(session)
             by_status = cars.count_by_status()
             return FleetStatistics(
@@ -46,9 +47,7 @@ class FleetService:
                 upcoming_bookings=rentals.count_booked(today),
             )
 
-    def bookings_at_risk(
-        self, days_ahead: int = 7, limit: int | None = 100, replacements: int = 3
-    ) -> list[BookingAtRisk]:
+    def bookings_at_risk(self, days_ahead: int = 7, limit: int | None = 100) -> list[BookingAtRisk]:
         """Customers who arrive soon and may find no car, with cars that could replace it."""
         today = self._clock.today()
         with transaction(self._sessions) as session:
@@ -56,25 +55,15 @@ class FleetService:
             rows = RentalRepository(session).at_risk(
                 today, today + timedelta(days=days_ahead), None, limit
             )
-            return [
-                describe_risk(
-                    rental,
-                    car,
-                    late,
-                    [
-                        CarView.of(free)
-                        for free in cars.free_for(
-                            max(rental.start_date, today), rental.end_date, today, replacements
-                        )
-                    ],
-                )
-                for rental, car, late in rows
-            ]
+            return [describe_risk(cars, rental, car, late, today) for rental, car, late in rows]
 
 
 def describe_risk(
-    rental: Rental, car: Car, late: bool, replacement_cars: list[CarView] | None = None
+    cars: CarRepository, rental: Rental, car: Car, late: bool, today: date
 ) -> BookingAtRisk:
+    """Explain why the booking is at risk and find up to three cars that could replace it."""
+    start = max(rental.start_date, today)
+    replacements = cars.free_for(start, rental.end_date, today, limit=3)
     return BookingAtRisk(
         rental_id=rental.id,
         car_id=car.id,
@@ -82,5 +71,5 @@ def describe_risk(
         start_date=rental.start_date,
         end_date=rental.end_date,
         reason=RiskReason.CAR_IS_LATE if late else RiskReason.CAR_IN_MAINTENANCE,
-        replacement_cars=replacement_cars or [],
+        replacement_cars=[CarView.of(free) for free in replacements],
     )

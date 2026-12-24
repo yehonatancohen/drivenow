@@ -8,6 +8,7 @@ from fastapi import Depends, Query, Request, Security
 from fastapi.security import APIKeyHeader
 
 from app.errors import PermissionDeniedError
+from app.logging_setup import current_request
 from app.models import Role
 from app.services.cars import CarService
 from app.services.employees import EmployeeService
@@ -39,7 +40,9 @@ _api_key_header = APIKeyHeader(name="X-API-Key", auto_error=False)
 def current_employee(
     services: ServicesDep, api_key: Annotated[str | None, Security(_api_key_header)]
 ) -> EmployeeView:
-    return services.employees.authenticate(api_key)
+    employee = services.employees.authenticate(api_key)
+    current_request().employee_id = employee.id
+    return employee
 
 
 EmployeeDep = Annotated[EmployeeView, Depends(current_employee)]

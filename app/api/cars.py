@@ -60,7 +60,14 @@ def update_car(car_id: int, body: CarUpdate, services: ServicesDep) -> dict[str,
 
     The response lists bookings that the car's maintenance puts at risk.
     """
-    changes = CarChanges(body.model, body.year, body.status, body.maintenance_until)
+    sent_as_null = "maintenance_until" in body.model_fields_set and body.maintenance_until is None
+    changes = CarChanges(
+        model=body.model,
+        year=body.year,
+        status=body.status,
+        maintenance_until=body.maintenance_until,
+        clear_maintenance_until=sent_as_null,
+    )
     car, at_risk = services.cars.update(car_id, changes)
     return {"car": car, "bookings_at_risk": at_risk}
 
