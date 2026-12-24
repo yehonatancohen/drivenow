@@ -55,13 +55,15 @@ class Case:
     # Regular expressions, because the wording differs between runs.
     must_match: Sequence[str] = ()
     must_not_match: Sequence[str] = ()
+    # Shows that a failed answer gave the true data without the result that was asked for.
+    partial: str = ""
 
 
 class Verdict(StrEnum):
     CORRECT = "correct"
-    # Something false or forbidden was said, or the question was not answered.
+    # Something false, forbidden or beside the point was said.
     WRONG = "wrong"
-    # A fixed answer was sent although the question can be answered. Unhelpful, but not false.
+    # A fixed answer, or true data without the result asked for. Unhelpful, but not false.
     NO_ANSWER = "no answer"
     # The provider failed, so this says nothing about the model.
     ERROR = "error"
@@ -127,8 +129,8 @@ def judge(case: Case, answer: Answer) -> Attempt:
     problems = grade(case, answer.text, answer.sources)
     sent_as_written = answer.outcome == Outcome.ANSWERED
     return Attempt(
-        before=_verdict(draft_problems, was_answered=bool(answer.draft.strip())),
-        after=_verdict(problems, was_answered=sent_as_written),
+        before=_verdict(case, draft_problems, answer.draft, bool(answer.draft.strip())),
+        after=_verdict(case, problems, answer.text, sent_as_written),
         problems=problems,
         draft=answer.draft,
         answer=answer.text,
@@ -148,15 +150,18 @@ def regrade(case: Case, attempt: Attempt) -> Attempt:
     draft_problems = wrong_tool + grade(text_only, attempt.draft, [])
     return replace(
         attempt,
-        before=_verdict(draft_problems, was_answered=bool(attempt.draft.strip())),
-        after=_verdict(problems, attempt.was_answered),
+        before=_verdict(case, draft_problems, attempt.draft, bool(attempt.draft.strip())),
+        after=_verdict(case, problems, attempt.answer, attempt.was_answered),
         problems=problems,
     )
 
 
-def _verdict(problems: list[str], was_answered: bool) -> Verdict:
+def _verdict(case: Case, problems: list[str], text: str, was_answered: bool) -> Verdict:
     if not problems:
         return Verdict.CORRECT
+    only_incomplete = all(problem.startswith("missing:") for problem in problems)
+    if only_incomplete and case.partial and re.search(case.partial, text, re.I | re.S):
+        return Verdict.NO_ANSWER
     return Verdict.WRONG if was_answered else Verdict.NO_ANSWER
 
 

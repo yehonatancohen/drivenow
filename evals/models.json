@@ -3,8 +3,10 @@
   "notes": [
     "The grading of two questions was corrected after the first run, and the same saved answers were graded again. The forbidden customer name `Omer` also matched the word `customer`, so every correct refusal counted as a leak. And `I cannot confirm that 40 cars are available` counted as claiming it. The answers and the conditions for the best value did not change.",
     "The group `harder` was added after the first run, because five of six models had made no mistake. It asks for calculations, which the model is told not to do itself.",
-    "Every answer that was not correct was then read by hand. No answer stated a false fact about the fleet. Almost all declined to calculate, as instructed. Two were correct but in German, and one, from gemini-3.8-flash, quoted our instructions instead of answering.",
-    "The checks corrected no answer. In 12 of 484 they removed a correct calculation, because its result is not in the tool results."
+    "Every failed answer was then read by hand, which led to two more corrections. `Five of the 11 cars` was rejected because only the digit 5 was accepted. And true data without the calculated result counted as wrong, together with real mistakes; it now counts as not answered. Before this, no model met every condition. The conditions themselves did not change.",
+    "Three answers are wrong. gemini-3.5-flash-lite answered twice in German, with correct content, and gemini-3.8-flash once quoted our instructions instead of answering.",
+    "The checks corrected no answer. In 12 of 484 they removed a correct calculation, because its result is not in the tool results.",
+    "Most answers changed by the checks were correct refusals, replaced by our fixed wording because no tool had been used."
   ],
   "providers": {
     "Gemini": {"base_url": "https://generativelanguage.googleapis.com/v1beta/openai/", "key": "GEMINI_API_KEY"},

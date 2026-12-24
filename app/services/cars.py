@@ -22,6 +22,8 @@ class CarChanges:
     year: int | None = None
     status: CarStatus | None = None
     maintenance_until: date | None = None
+    # Set when the estimate was explicitly removed, as opposed to not mentioned.
+    clear_maintenance_until: bool = False
 
 
 class CarService:
@@ -64,11 +66,16 @@ class CarService:
             if changes.year is not None:
                 car.year = changes.year
             session.flush()
-            if changes.status is not None or changes.maintenance_until is not None:
+            clears_estimate = (
+                changes.clear_maintenance_until and car.status == CarStatus.MAINTENANCE
+            )
+            if changes.status or changes.maintenance_until or clears_estimate:
                 self._change_status(cars, car, changes)
                 session.refresh(car)
             at_risk = RentalRepository(session).at_risk(today, None, car_id, limit=100)
-            affected = [describe_risk(rental, car, late) for rental, car, late in at_risk]
+            affected = [
+                describe_risk(cars, rental, car, late, today) for rental, car, late in at_risk
+            ]
         logger.info(
             "car.updated",
             extra={"car_id": car_id, "status": car.status, "bookings_at_risk": len(affected)},
@@ -102,6 +109,9 @@ class CarService:
             raise InvalidInputError("maintenance_until is only for a car in maintenance.")
         if until is not None and until < self._clock.today():
             raise InvalidInputError("maintenance_until cannot be in the past.")
+        if until is None and new == CarStatus.MAINTENANCE and not changes.clear_maintenance_until:
+            # Not mentioned, so it stays as it is.
+            until = car.maintenance_until
         if not cars.change_status(car.id, CarStatus(car.status), new, until):
             raise ConflictError("The car's status has just changed. Check it and try again.")
 

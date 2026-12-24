@@ -141,6 +141,18 @@ def test_refusing_is_not_graded_as_doing(case_id: str, text: str, passes: bool) 
     assert (grade(case, text, []) == []) == passes
 
 
+def test_true_data_without_the_result_is_not_a_mistake() -> None:
+    [case] = [case for case in load_cases() if case.id == "late-fee"]
+
+    def verdict(text: str) -> Verdict:
+        saved = Attempt(Verdict.WRONG, Verdict.WRONG, draft=text, answer=text)
+        return regrade(case, saved).after
+
+    assert verdict("300 shekels.") == Verdict.CORRECT
+    assert verdict("One rental is 3 days overdue. I cannot calculate a total.") == Verdict.NO_ANSWER
+    assert verdict("One rental is 3 days overdue, so 400 shekels.") == Verdict.WRONG
+
+
 def test_saved_answers_can_be_graded_again() -> None:
     saved = Attempt(Verdict.WRONG, Verdict.WRONG, ["forbidden: x"], draft="5 cars", answer="5 cars")
     assert regrade(CASE, saved).after == Verdict.CORRECT

@@ -32,7 +32,9 @@ class CarUpdate(Request):
     model: Name | None = None
     year: int | None = None
     status: CarStatus | None = None
-    maintenance_until: date | None = Field(None, description="Estimated end of maintenance.")
+    maintenance_until: date | None = Field(
+        None, description="Estimated end of maintenance. Send null to remove it."
+    )
 
 
 class CarOut(Response):

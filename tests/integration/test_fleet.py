@@ -1,5 +1,8 @@
+import pytest
+
 from app.db import SessionFactory
 from app.models import CarStatus
+from app.repositories.rentals import RentalRepository
 from app.services.fleet import FleetService
 from app.services.rentals import RentalService
 from app.services.views import RiskReason
@@ -47,6 +50,25 @@ def test_statistics(sessions: SessionFactory, fleet: FleetService) -> None:
     }
     assert (stats.rentable_now, stats.ongoing_rentals) == (1, 1)
     assert (stats.overdue_rentals, stats.upcoming_bookings) == (1, 1)
+
+
+def test_statistics_describe_one_moment(
+    sessions: SessionFactory,
+    fleet: FleetService,
+    rentals: RentalService,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A car is rented out between two of the queries."""
+    car_id = add_car(sessions)
+    count_active = RentalRepository.count_active
+
+    def rent_first(repository: RentalRepository) -> int:
+        rentals.rent_now(car_id, "Dana", jan(18))
+        return count_active(repository)
+
+    monkeypatch.setattr(RentalRepository, "count_active", rent_first)
+    stats = fleet.statistics()
+    assert stats.cars_by_status[CarStatus.IN_USE] == stats.ongoing_rentals == 0
 
 
 def test_bookings_at_risk(sessions: SessionFactory, fleet: FleetService) -> None:

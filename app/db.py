@@ -36,14 +36,19 @@ def make_session_factory(engine: Engine) -> SessionFactory:
 
 
 @contextmanager
-def transaction(sessions: SessionFactory) -> Iterator[Session]:
+def transaction(sessions: SessionFactory, snapshot: bool = False) -> Iterator[Session]:
     """Run one business operation: commit at the end, or undo everything on any error.
 
     A write rejected by a database constraint becomes a ConflictError. The original error is dropped
     on purpose, because PostgreSQL puts the rejected row, with the customer name, in its text.
+
+    By default each query sees the newest committed data. With snapshot, all queries see the data as
+    it was at the first one. Meant for reading only.
     """
     try:
         with sessions.begin() as session:
+            if snapshot:
+                session.connection(execution_options={"isolation_level": "REPEATABLE READ"})
             yield session
     except IntegrityError as error:
         constraint = getattr(getattr(error.orig, "diag", None), "constraint_name", None)

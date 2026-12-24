@@ -126,6 +126,19 @@ def test_maintenance_response_lists_affected_bookings(
     assert len(response.json()["bookings_at_risk"]) == 1
 
 
+def test_null_removes_the_maintenance_estimate(
+    client: TestClient, sessions: SessionFactory, keys: dict[str, dict[str, str]]
+) -> None:
+    client.headers.update(keys["operator"])
+    add_car(sessions)
+    until = {"status": "maintenance", "maintenance_until": "2027-01-20"}
+    client.patch("/cars/1", json=until)
+    renamed = client.patch("/cars/1", json={"model": "Mazda 6"}).json()["car"]
+    assert renamed["maintenance_until"] == "2027-01-20"
+    cleared = client.patch("/cars/1", json={"maintenance_until": None}).json()["car"]
+    assert cleared["maintenance_until"] is None
+
+
 def test_health_and_metrics(
     client: TestClient, sessions: SessionFactory, keys: dict[str, dict[str, str]]
 ) -> None:
@@ -152,6 +165,8 @@ def test_logs_have_a_request_id_and_no_customer_name(
         line["event"] for line in lines if line["request_id"] == started.headers["X-Request-ID"]
     }
     assert events == {"rental.started", "http.request"}
+    senders = {line["employee_id"] for line in lines if line["event"].startswith("rental.")}
+    assert len(senders) == 1 and None not in senders
     assert "Secret Person" not in log_file.read_text()
     assert keys["operator"]["X-API-Key"] not in log_file.read_text()
 
